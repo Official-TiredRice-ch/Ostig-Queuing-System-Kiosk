@@ -1,0 +1,123 @@
+const express = require('express');
+const router = express.Router();
+
+// Get all queue items
+router.get('/', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.all(`
+    SELECT * FROM queue 
+    WHERE status != 'completed' 
+    ORDER BY 
+      CASE priority 
+        WHEN 'priority' THEN 1 
+        WHEN 'regular' THEN 2 
+      END,
+      created_at ASC
+  `, (err, rows) => {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    res.json(rows);
+  });
+});
+
+// Add customer to queue
+router.post('/', (req, res) => {
+  const db = req.app.locals.db;
+  const { customer_name, service_type, priority } = req.body;
+  
+  if (!customer_name || !service_type) {
+    return res.status(400).json({ error: 'Customer name and service type are required' });
+  }
+  
+  db.run(
+    'INSERT INTO queue (customer_name, service_type, priority) VALUES (?, ?, ?)',
+    [customer_name, service_type, priority || 'regular'],
+    function(err) {
+      if (err) {
+        res.status(500).json({ error: err.message });
+        return;
+      }
+      res.json({ 
+        id: this.lastID, 
+        message: 'Customer added to queue',
+        customer_name,
+        service_type,
+        priority: priority || 'regular'
+      });
+    }
+  );
+});
+
+// Update queue item status
+router.put('/:id', (req, res) => {
+  const db = req.app.locals.db;
+  const { id } = req.params;
+  const { status } = req.body;
+  
+  const validStatuses = ['waiting', 'serving', 'completed'];
+  if (!validStatuses.includes(status)) {
+    return res.status(400).json({ error: 'Invalid status' });
+  }
+  
+  const servedAt = status === 'serving' ? new Date().toISOString() : null;
+  
+  db.run(
+    'UPDATE queue SET status = ?, served_at = ? WHERE id = ?',
+    [status, servedAt, id],
+    function(err) {
+      if (err) {
+        res.status(500).json({ error: err.message });
+        return;
+      }
+      if (this.changes === 0) {
+        res.status(404).json({ error: 'Queue item not found' });
+        return;
+      }
+      res.json({ message: 'Queue item updated', id, status });
+    }
+  );
+});
+
+// Delete queue item
+router.delete('/:id', (req, res) => {
+  const db = req.app.locals.db;
+  const { id } = req.params;
+  
+  db.run('DELETE FROM queue WHERE id = ?', [id], function(err) {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    if (this.changes === 0) {
+      res.status(404).json({ error: 'Queue item not found' });
+      return;
+    }
+    res.json({ message: 'Queue item deleted', id });
+  });
+});
+
+// Get queue statistics
+router.get('/stats', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.all(`
+    SELECT 
+      COUNT(*) as total,
+      SUM(CASE WHEN status = 'waiting' THEN 1 ELSE 0 END) as waiting,
+      SUM(CASE WHEN status = 'serving' THEN 1 ELSE 0 END) as serving,
+      SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed,
+      SUM(CASE WHEN priority = 'priority' THEN 1 ELSE 0 END) as priority_customers
+    FROM queue
+  `, (err, rows) => {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    res.json(rows[0]);
+  });
+});
+
+module.exports = router;
