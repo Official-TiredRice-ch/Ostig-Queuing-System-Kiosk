@@ -11,7 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { router } from 'expo-router';
-import { API_ENDPOINTS } from '../../config/api';
+import { getAPIEndpoints, refreshServerConnection } from '../../config/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -85,22 +85,31 @@ export default class Pdashboard extends Component {
     const code = this.getServiceCode(title);
 
     try {
+      console.log('🎫 Generating priority ticket for:', title);
+      
+      // Get current API endpoints (auto-discovers server if needed)
+      const endpoints = await getAPIEndpoints();
+      console.log('🌐 Using server:', endpoints.QUEUE);
+      
       // Save to database via API
-      const response = await fetch(API_ENDPOINTS.QUEUE, {
+      const response = await fetch(endpoints.QUEUE, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          customer_name: 'Priority Customer', // You might want to collect this
+          customer_name: 'Priority Customer',
           service_type: title,
           service_number: `PR-${code}-${this.state.counters[code] + 1}`,
           priority: 'priority'
         }),
       });
 
+      console.log('📡 Response status:', response.status);
+
       if (response.ok) {
         const result = await response.json();
+        console.log('✅ Priority ticket saved:', result);
         
         this.setState(prevState => {
           const newCount = prevState.counters[code] + 1;
@@ -117,7 +126,33 @@ export default class Pdashboard extends Component {
           };
         });
       } else {
-        console.error('Failed to save ticket to database');
+        const errorText = await response.text();
+        console.error('❌ Failed to save priority ticket. Status:', response.status, 'Error:', errorText);
+        
+        // Try to refresh server connection and retry once
+        try {
+          console.log('🔄 Refreshing server connection...');
+          await refreshServerConnection();
+          const newEndpoints = await getAPIEndpoints();
+          
+          const retryResponse = await fetch(newEndpoints.QUEUE, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              customer_name: 'Priority Customer',
+              service_type: title,
+              service_number: `PR-${code}-${this.state.counters[code] + 1}`,
+              priority: 'priority'
+            }),
+          });
+          
+          if (retryResponse.ok) {
+            console.log('✅ Retry successful');
+          }
+        } catch (retryError) {
+          console.log('🔄 Retry failed, showing ticket anyway');
+        }
+        
         // Still show the ticket even if database save fails
         this.setState(prevState => {
           const newCount = prevState.counters[code] + 1;
@@ -135,7 +170,8 @@ export default class Pdashboard extends Component {
         });
       }
     } catch (error) {
-      console.error('Error saving ticket:', error);
+      console.error('❌ Error saving priority ticket:', error);
+      
       // Still show the ticket even if there's an error
       this.setState(prevState => {
         const newCount = prevState.counters[code] + 1;
