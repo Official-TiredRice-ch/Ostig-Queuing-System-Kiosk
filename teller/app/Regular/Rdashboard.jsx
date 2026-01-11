@@ -11,6 +11,8 @@ import {
   Modal,
 } from 'react-native';
 import { router } from 'expo-router';
+import { getAPIEndpoints, refreshServerConnection } from '../../config/api';
+import ServerStatus from '../../components/ServerStatus';
 
 
 const { width, height } = Dimensions.get('window');
@@ -74,7 +76,7 @@ export default class Rdashboard extends Component {
       return 'SL';
     case 'Verification':
       return 'V';
-    case 'New Accounts':
+    case 'New Account':
       return 'NA';
     case 'MDS':
       return 'MDS';
@@ -85,23 +87,113 @@ export default class Rdashboard extends Component {
   }
 }
 
-handleServicePress(title) {
+async handleServicePress(title) {
   const code = this.getServiceCode(title);
-
-  this.setState(prevState => {
-    const newCount = prevState.counters[code] + 1;
-    const now = new Date();
-
-    return {
-      counters: {
-        ...prevState.counters,
-        [code]: newCount,
+  
+  try {
+    console.log('🎫 Generating ticket for:', title);
+    
+    // Get current API endpoints (auto-discovers server if needed)
+    const endpoints = await getAPIEndpoints();
+    console.log('🌐 Using server:', endpoints.QUEUE);
+    
+    // Save to database via API
+    const response = await fetch(endpoints.QUEUE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
       },
-      currentTicket: `${code}-${newCount}`,
-      currentDateTime: now.toLocaleString(),
-      modalVisible: true,
-    };
-  });
+      body: JSON.stringify({
+        customer_name: 'Walk-in Customer',
+        service_type: title,
+        service_number: `${code}-${this.state.counters[code] + 1}`,
+        priority: 'regular'
+      }),
+    });
+
+    console.log('📡 Response status:', response.status);
+    
+    if (response.ok) {
+      const result = await response.json();
+      console.log('✅ Ticket saved:', result);
+      
+      this.setState(prevState => {
+        const newCount = prevState.counters[code] + 1;
+        const now = new Date();
+
+        return {
+          counters: {
+            ...prevState.counters,
+            [code]: newCount,
+          },
+          currentTicket: `${code}-${newCount}`,
+          currentDateTime: now.toLocaleString(),
+          modalVisible: true,
+        };
+      });
+    } else {
+      const errorText = await response.text();
+      console.error('❌ Failed to save ticket. Status:', response.status, 'Error:', errorText);
+      
+      // Try to refresh server connection and retry once
+      try {
+        console.log('🔄 Refreshing server connection...');
+        await refreshServerConnection();
+        const newEndpoints = await getAPIEndpoints();
+        
+        const retryResponse = await fetch(newEndpoints.QUEUE, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            customer_name: 'Walk-in Customer',
+            service_type: title,
+            service_number: `${code}-${this.state.counters[code] + 1}`,
+            priority: 'regular'
+          }),
+        });
+        
+        if (retryResponse.ok) {
+          console.log('✅ Retry successful');
+        }
+      } catch (retryError) {
+        console.log('🔄 Retry failed, showing ticket anyway');
+      }
+      
+      // Still show the ticket even if database save fails
+      this.setState(prevState => {
+        const newCount = prevState.counters[code] + 1;
+        const now = new Date();
+
+        return {
+          counters: {
+            ...prevState.counters,
+            [code]: newCount,
+          },
+          currentTicket: `${code}-${newCount}`,
+          currentDateTime: now.toLocaleString(),
+          modalVisible: true,
+        };
+      });
+    }
+  } catch (error) {
+    console.error('❌ Error saving ticket:', error);
+    
+    // Still show the ticket even if there's an error
+    this.setState(prevState => {
+      const newCount = prevState.counters[code] + 1;
+      const now = new Date();
+
+      return {
+        counters: {
+          ...prevState.counters,
+          [code]: newCount,
+        },
+        currentTicket: `${code}-${newCount}`,
+        currentDateTime: now.toLocaleString(),
+        modalVisible: true,
+      };
+    });
+  }
 }
 
 renderServiceButton(title, icon) {
@@ -168,12 +260,15 @@ renderServiceButton(title, icon) {
               </TouchableOpacity>
             </View>
 
+            {/* Server Status */}
+            <ServerStatus />
+
             {/* Services */}
             <View style={styles.servicesGrid}>
               {this.renderServiceButton('Teller', '🏦')}
               {this.renderServiceButton('Salary Loan', '💰')}
               {this.renderServiceButton('Verification', '✅')}
-              {this.renderServiceButton('New Accounts', '📝')}
+              {this.renderServiceButton('New Account', '📝')}
               {this.renderServiceButton('MDS', '📊')}
               {this.renderServiceButton('Passbook Updating', '📖')}
             </View>

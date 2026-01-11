@@ -1,0 +1,15 @@
+{
+  "name": "teller-app",
+  "version": "1.0.0",
+  "scripts": {
+    "setup-new-device": "node setup-new-device.js",
+    "update-ip": "node update-ip.js",
+    "start-backend": "cd backend && npm run dev",
+    "setup": "npm run update-ip && npm run start-backend",
+    "install-all": "cd backend && npm install && cd ../teller && npm install"
+  },
+  "dependencies": {
+    "@react-native-async-storage/async-storage": "^2.2.0",
+    "react-native-network-info": "^5.2.2"
+  }
+}

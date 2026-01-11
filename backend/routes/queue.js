@@ -26,25 +26,31 @@ router.get('/', (req, res) => {
 // Add customer to queue
 router.post('/', (req, res) => {
   const db = req.app.locals.db;
-  const { customer_name, service_type, priority } = req.body;
+  const { customer_name, service_type, service_number, priority } = req.body;
+  
+  console.log('Received queue request:', { customer_name, service_type, service_number, priority });
   
   if (!customer_name || !service_type) {
+    console.log('Missing required fields');
     return res.status(400).json({ error: 'Customer name and service type are required' });
   }
   
   db.run(
-    'INSERT INTO queue (customer_name, service_type, priority) VALUES (?, ?, ?)',
-    [customer_name, service_type, priority || 'regular'],
+    'INSERT INTO queue (customer_name, service_type, service_number, priority) VALUES (?, ?, ?, ?)',
+    [customer_name, service_type, service_number || '', priority || 'regular'],
     function(err) {
       if (err) {
+        console.error('Database error:', err);
         res.status(500).json({ error: err.message });
         return;
       }
+      console.log('Successfully added to queue with ID:', this.lastID);
       res.json({ 
         id: this.lastID, 
         message: 'Customer added to queue',
         customer_name,
         service_type,
+        service_number: service_number || '',
         priority: priority || 'regular'
       });
     }
