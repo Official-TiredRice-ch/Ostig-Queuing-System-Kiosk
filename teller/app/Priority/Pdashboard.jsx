@@ -11,6 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { router } from 'expo-router';
+import { API_ENDPOINTS } from '../../config/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -69,7 +70,7 @@ export default class Pdashboard extends Component {
         return 'SL';
       case 'Verification':
         return 'V';
-      case 'New Accounts':
+      case 'New Account':
         return 'NA';
       case 'MDS':
         return 'MDS';
@@ -80,23 +81,77 @@ export default class Pdashboard extends Component {
     }
   }
 
-  handleServicePress(title) {
+  async handleServicePress(title) {
     const code = this.getServiceCode(title);
 
-    this.setState(prevState => {
-      const newCount = prevState.counters[code] + 1;
-      const now = new Date();
-
-      return {
-        counters: {
-          ...prevState.counters,
-          [code]: newCount,
+    try {
+      // Save to database via API
+      const response = await fetch(API_ENDPOINTS.QUEUE, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
-        currentTicket: `${code}-${newCount}`,
-        currentDateTime: now.toLocaleString(),
-        modalVisible: true,
-      };
-    });
+        body: JSON.stringify({
+          customer_name: 'Priority Customer', // You might want to collect this
+          service_type: title,
+          service_number: `PR-${code}-${this.state.counters[code] + 1}`,
+          priority: 'priority'
+        }),
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        
+        this.setState(prevState => {
+          const newCount = prevState.counters[code] + 1;
+          const now = new Date();
+
+          return {
+            counters: {
+              ...prevState.counters,
+              [code]: newCount,
+            },
+            currentTicket: `PR-${code}-${newCount}`,
+            currentDateTime: now.toLocaleString(),
+            modalVisible: true,
+          };
+        });
+      } else {
+        console.error('Failed to save ticket to database');
+        // Still show the ticket even if database save fails
+        this.setState(prevState => {
+          const newCount = prevState.counters[code] + 1;
+          const now = new Date();
+
+          return {
+            counters: {
+              ...prevState.counters,
+              [code]: newCount,
+            },
+            currentTicket: `PR-${code}-${newCount}`,
+            currentDateTime: now.toLocaleString(),
+            modalVisible: true,
+          };
+        });
+      }
+    } catch (error) {
+      console.error('Error saving ticket:', error);
+      // Still show the ticket even if there's an error
+      this.setState(prevState => {
+        const newCount = prevState.counters[code] + 1;
+        const now = new Date();
+
+        return {
+          counters: {
+            ...prevState.counters,
+            [code]: newCount,
+          },
+          currentTicket: `PR-${code}-${newCount}`,
+          currentDateTime: now.toLocaleString(),
+          modalVisible: true,
+        };
+      });
+    }
   }
 
   renderServiceButton(title, icon) {
@@ -167,7 +222,7 @@ export default class Pdashboard extends Component {
               {this.renderServiceButton('Teller', '🏦')}
               {this.renderServiceButton('Salary Loan', '💰')}
               {this.renderServiceButton('Verification', '✅')}
-              {this.renderServiceButton('New Accounts', '📝')}
+              {this.renderServiceButton('New Account', '📝')}
               {this.renderServiceButton('MDS', '📊')}
               {this.renderServiceButton('Passbook Updating', '📖')}
             </View>

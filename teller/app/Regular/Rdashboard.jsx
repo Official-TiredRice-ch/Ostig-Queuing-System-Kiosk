@@ -11,6 +11,7 @@ import {
   Modal,
 } from 'react-native';
 import { router } from 'expo-router';
+import { API_ENDPOINTS } from '../../config/api';
 
 
 const { width, height } = Dimensions.get('window');
@@ -74,7 +75,7 @@ export default class Rdashboard extends Component {
       return 'SL';
     case 'Verification':
       return 'V';
-    case 'New Accounts':
+    case 'New Account':
       return 'NA';
     case 'MDS':
       return 'MDS';
@@ -85,23 +86,83 @@ export default class Rdashboard extends Component {
   }
 }
 
-handleServicePress(title) {
+async handleServicePress(title) {
   const code = this.getServiceCode(title);
-
-  this.setState(prevState => {
-    const newCount = prevState.counters[code] + 1;
-    const now = new Date();
-
-    return {
-      counters: {
-        ...prevState.counters,
-        [code]: newCount,
+  
+  try {
+    console.log('Attempting to save ticket for:', title);
+    
+    // Save to database via API
+    const response = await fetch(API_ENDPOINTS.QUEUE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
       },
-      currentTicket: `${code}-${newCount}`,
-      currentDateTime: now.toLocaleString(),
-      modalVisible: true,
-    };
-  });
+      body: JSON.stringify({
+        customer_name: 'Walk-in Customer', // You might want to collect this
+        service_type: title,
+        service_number: `${code}-${this.state.counters[code] + 1}`,
+        priority: 'regular'
+      }),
+    });
+
+    console.log('Response status:', response.status);
+    
+    if (response.ok) {
+      const result = await response.json();
+      console.log('Success:', result);
+      
+      this.setState(prevState => {
+        const newCount = prevState.counters[code] + 1;
+        const now = new Date();
+
+        return {
+          counters: {
+            ...prevState.counters,
+            [code]: newCount,
+          },
+          currentTicket: `${code}-${newCount}`,
+          currentDateTime: now.toLocaleString(),
+          modalVisible: true,
+        };
+      });
+    } else {
+      const errorText = await response.text();
+      console.error('Failed to save ticket. Status:', response.status, 'Error:', errorText);
+      // Still show the ticket even if database save fails
+      this.setState(prevState => {
+        const newCount = prevState.counters[code] + 1;
+        const now = new Date();
+
+        return {
+          counters: {
+            ...prevState.counters,
+            [code]: newCount,
+          },
+          currentTicket: `${code}-${newCount}`,
+          currentDateTime: now.toLocaleString(),
+          modalVisible: true,
+        };
+      });
+    }
+  } catch (error) {
+    console.error('Error saving ticket:', error);
+    // Still show the ticket even if there's an error
+    this.setState(prevState => {
+      const newCount = prevState.counters[code] + 1;
+      const now = new Date();
+
+      return {
+        counters: {
+          ...prevState.counters,
+          [code]: newCount,
+        },
+        currentTicket: `${code}-${newCount}`,
+        currentDateTime: now.toLocaleString(),
+        modalVisible: true,
+      };
+    });
+  }
 }
 
 renderServiceButton(title, icon) {
@@ -173,7 +234,7 @@ renderServiceButton(title, icon) {
               {this.renderServiceButton('Teller', '🏦')}
               {this.renderServiceButton('Salary Loan', '💰')}
               {this.renderServiceButton('Verification', '✅')}
-              {this.renderServiceButton('New Accounts', '📝')}
+              {this.renderServiceButton('New Account', '📝')}
               {this.renderServiceButton('MDS', '📊')}
               {this.renderServiceButton('Passbook Updating', '📖')}
             </View>
