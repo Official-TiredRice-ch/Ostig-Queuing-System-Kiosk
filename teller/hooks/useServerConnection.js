@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import apiService from '../services/api';
 import { getBaseUrl } from '../config/api';
+import networkMonitor from '../utils/networkMonitor';
 
 export const useServerConnection = () => {
   const [serverStatus, setServerStatus] = useState('connecting');
@@ -48,12 +49,32 @@ export const useServerConnection = () => {
   };
 
   useEffect(() => {
+    // Start network monitoring
+    networkMonitor.startMonitoring();
+    
+    // Set up automatic reconnection callback
+    global.networkReconnectionCallback = (success, serverUrl) => {
+      if (success) {
+        setServerStatus('connected');
+        setServerUrl(serverUrl);
+        setError(null);
+      } else {
+        setServerStatus('disconnected');
+        setError('Auto-reconnection failed');
+      }
+    };
+    
+    // Initial connection check
     checkConnection();
     
     // Check connection every 30 seconds
     const interval = setInterval(checkConnection, 30000);
     
-    return () => clearInterval(interval);
+    return () => {
+      clearInterval(interval);
+      networkMonitor.stopMonitoring();
+      global.networkReconnectionCallback = null;
+    };
   }, []);
 
   return {

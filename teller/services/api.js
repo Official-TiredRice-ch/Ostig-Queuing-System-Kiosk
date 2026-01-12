@@ -1,12 +1,18 @@
 import apiConfig, { ENDPOINTS, getEndpoint } from '../config/api';
+import networkMonitor from '../utils/networkMonitor';
 
 class APIService {
-  // Generic fetch with auto-discovery and better error handling
+  constructor() {
+    this.isRetrying = false;
+    this.retryQueue = [];
+  }
+
+  // Enhanced fetch with automatic network handling
   async fetch(endpoint, options = {}) {
+    const maxAttempts = 3;
     let lastError = null;
     
-    // Try up to 3 times with rediscovery
-    for (let attempt = 1; attempt <= 3; attempt++) {
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       try {
         const url = await getEndpoint(endpoint);
         console.log(`📡 API Call (attempt ${attempt}): ${options.method || 'GET'} ${url}`);
@@ -16,7 +22,7 @@ class APIService {
             'Content-Type': 'application/json',
             ...options.headers,
           },
-          timeout: 10000, // 10 second timeout
+          timeout: 8000, // 8 second timeout
           ...options,
         });
 
@@ -32,27 +38,48 @@ class APIService {
         console.error(`❌ API Error (attempt ${attempt}):`, error.message);
         lastError = error;
         
-        // If network error and not the last attempt, try to rediscover server
-        if (attempt < 3 && (
-          error.message.includes('Network') || 
-          error.message.includes('fetch') ||
-          error.message.includes('Failed to fetch') ||
-          error.message.includes('TypeError')
-        )) {
-          console.log('🔄 Network error detected, rediscovering server...');
-          await apiConfig.rediscover();
+        // If it's a network error, trigger automatic server rediscovery
+        if (this.isNetworkError(error) && attempt < maxAttempts) {
+          console.log('🔄 Network error detected, auto-rediscovering server...');
           
-          // Wait a bit before retry
-          await new Promise(resolve => setTimeout(resolve, 1000));
+          try {
+            await networkMonitor.checkServerConnection();
+            // Wait a bit before retry
+            await this.delay(1000 * attempt);
+          } catch (rediscoveryError) {
+            console.error('❌ Auto-rediscovery failed:', rediscoveryError.message);
+          }
         }
       }
     }
     
     // If all attempts failed, throw the last error
-    throw new Error(`API call failed after 3 attempts: ${lastError.message}`);
+    throw new Error(`API call failed after ${maxAttempts} attempts: ${lastError.message}`);
   }
 
-  // Queue API methods
+  // Check if error is network-related
+  isNetworkError(error) {
+    const networkErrorMessages = [
+      'Network request failed',
+      'Failed to fetch',
+      'TypeError: fetch',
+      'Connection refused',
+      'ECONNREFUSED',
+      'timeout',
+      'Network Error'
+    ];
+    
+    return networkErrorMessages.some(msg => 
+      error.message.toLowerCase().includes(msg.toLowerCase())
+    );
+  }
+
+  // Utility delay function
+  delay(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+  }
+
+  // Queue API methods with automatic retry
   async getQueue() {
     return await this.fetch(ENDPOINTS.QUEUE);
   }
@@ -81,19 +108,25 @@ class APIService {
     return await this.fetch(ENDPOINTS.QUEUE_STATS);
   }
 
-  // Health check
+  // Health check with automatic recovery
   async checkHealth() {
-    return await this.fetch(ENDPOINTS.HEALTH);
+    try {
+      return await this.fetch(ENDPOINTS.HEALTH);
+    } catch (error) {
+      console.log('🔄 Health check failed, triggering auto-recovery...');
+      await networkMonitor.checkServerConnection();
+      throw error;
+    }
   }
 
   // Manual server rediscovery
   async rediscoverServer() {
-    return await apiConfig.rediscover();
+    return await networkMonitor.checkServerConnection();
   }
 
   // Get current server info
   async getServerInfo() {
-    return await this.fetch(ENDPOINTS.DISCOVERY);
+    return await this.fetch('/api/discovery');
   }
 }
 

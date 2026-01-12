@@ -5,7 +5,9 @@
     "setup-new-device": "node setup-new-device.js",
     "update-ip": "node update-ip.js",
     "start-backend": "cd backend && npm run dev",
+    "auto-start-backend": "cd backend && node auto-start.js",
     "setup": "npm run update-ip && npm run start-backend",
+    "auto-setup": "npm run update-ip && npm run auto-start-backend",
     "install-all": "cd backend && npm install && cd ../teller && npm install"
   },
   "dependencies": {

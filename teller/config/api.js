@@ -124,7 +124,7 @@ class APIConfig {
     }
 
     // Fallback to a default IP
-    const fallbackIP = '192.168.101.15';
+    const fallbackIP = '192.168.1.19';
     this.baseUrl = `http://${fallbackIP}:${port}`;
     console.log(`⚠️ Server not found, using fallback: ${fallbackIP}`);
     return this.baseUrl;
