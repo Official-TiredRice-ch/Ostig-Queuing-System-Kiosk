@@ -126,4 +126,58 @@ router.get('/stats', (req, res) => {
   });
 });
 
+// Clear queue endpoints
+router.delete('/clear/all', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.run('DELETE FROM queue', function(err) {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    
+    // Reset auto-increment counter
+    db.run('DELETE FROM sqlite_sequence WHERE name="queue"', (seqErr) => {
+      if (seqErr) {
+        console.log('Could not reset ID counter:', seqErr.message);
+      }
+    });
+    
+    res.json({ 
+      message: 'All queue data cleared', 
+      deletedCount: this.changes 
+    });
+  });
+});
+
+router.delete('/clear/completed', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.run('DELETE FROM queue WHERE status = "completed"', function(err) {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    res.json({ 
+      message: 'Completed queue items cleared', 
+      deletedCount: this.changes 
+    });
+  });
+});
+
+router.delete('/clear/old', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.run(`DELETE FROM queue WHERE created_at < datetime('now', '-1 day')`, function(err) {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    res.json({ 
+      message: 'Old queue items cleared', 
+      deletedCount: this.changes 
+    });
+  });
+});
+
 module.exports = router;
