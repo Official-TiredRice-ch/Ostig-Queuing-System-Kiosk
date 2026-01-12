@@ -61,7 +61,7 @@ npm run update-ip  # Updates IP and you're ready to go!
 │   ├── database/        # SQLite database
 │   ├── migrations/      # Database migrations
 │   └── utils/           # Network utilities
-├── teller/              # React Native App
+├── kiosk/               # React Native App
 │   ├── config/          # Smart auto-discovery config
 │   ├── services/        # API services with retry logic
 │   ├── components/      # UI components
