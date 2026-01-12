@@ -79,7 +79,7 @@ npm run setup         # Update IP and start backend
 │   ├── routes/       # API routes
 │   ├── database/     # SQLite database
 │   └── utils/        # Network utilities
-├── teller/           # React Native app
+├── frontend /           # React Native app
 │   ├── config/       # Auto-discovery config
 │   ├── services/     # API services
 │   ├── components/   # UI components
