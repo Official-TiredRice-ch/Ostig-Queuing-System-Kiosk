@@ -42,8 +42,8 @@ class APIConfig {
   getCommonLocalIPs() {
     // Most common private IP ranges - current network first
     const ranges = [
-      '192.168.101.',  // Current network (updated by setup)
-      '192.168.1.',    // Most home routers
+      '192.168.1.',    // Current network (prioritized)
+      '192.168.101.',  // Previous network
       '192.168.0.',    // Some home routers  
       '10.0.0.',       // Some corporate networks
       '172.16.0.',     // Some corporate networks
@@ -53,31 +53,45 @@ class APIConfig {
 
     const ips = [];
     ranges.forEach(range => {
-      // Try common host numbers
-      for (let i = 1; i <= 25; i++) {
-        ips.push(`${range}${i}`);
-      }
-      for (let i = 100; i <= 125; i++) {
-        ips.push(`${range}${i}`);
-      }
+      // Try common host numbers, prioritizing likely server IPs
+      const commonHosts = [
+        // Likely server IPs first
+        19, 15, 100, 101, 102, 10, 11, 12,
+        // Then scan range
+        ...Array.from({length: 20}, (_, i) => i + 1),
+        ...Array.from({length: 25}, (_, i) => i + 100)
+      ];
+      
+      // Remove duplicates and add to list
+      [...new Set(commonHosts)].forEach(host => {
+        ips.push(`${range}${host}`);
+      });
     });
 
     return ips;
   }
 
-  // Test if a server is reachable
+  // Test if a server is reachable and is our teller backend
   async testConnection(url, timeout = 1500) {
     try {
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), timeout);
       
-      const response = await fetch(`${url}/health`, {
-        method: 'GET',
+      // Test with our specific API endpoint
+      const response = await fetch(`${url}/api/queue`, {
+        method: 'HEAD',
         signal: controller.signal,
       });
       
       clearTimeout(timeoutId);
-      return response.ok;
+      
+      // Check if it's responding correctly and has CORS headers (our backend)
+      if (response.ok && response.headers.get('access-control-allow-origin')) {
+        console.log(`✅ Validated teller backend at: ${url}`);
+        return true;
+      }
+      
+      return false;
     } catch (error) {
       return false;
     }
@@ -86,6 +100,26 @@ class APIConfig {
   // Auto-discover the backend server
   async discoverServer() {
     console.log('🔍 Auto-discovering backend server...');
+    
+    // First check if we have network connectivity
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      
+      const networkTest = await fetch('https://www.google.com/favicon.ico', {
+        method: 'HEAD',
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeoutId);
+      
+      if (!networkTest.ok) {
+        throw new Error('No internet connection');
+      }
+    } catch (networkError) {
+      console.log('❌ No internet connectivity, skipping server discovery');
+      throw new Error('No internet connection available');
+    }
     
     const port = 3000;
     
@@ -123,11 +157,9 @@ class APIConfig {
       return this.baseUrl;
     }
 
-    // Fallback to a default IP
-    const fallbackIP = '192.168.1.19';
-    this.baseUrl = `http://${fallbackIP}:${port}`;
-    console.log(`⚠️ Server not found, using fallback: ${fallbackIP}`);
-    return this.baseUrl;
+    // If nothing found, throw error instead of using fallback
+    console.log('❌ No server found on network');
+    throw new Error('No server found on network');
   }
 
   // Get the base URL (discover if not already done)

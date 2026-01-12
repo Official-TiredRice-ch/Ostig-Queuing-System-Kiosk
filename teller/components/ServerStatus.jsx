@@ -25,6 +25,16 @@ const ServerStatus = () => {
     }
   };
 
+  const getStatusMessage = () => {
+    if (isConnected) {
+      return 'Server is running smoothly';
+    } else if (isConnecting) {
+      return 'Checking server connection...';
+    } else {
+      return error || 'Connection lost - will retry automatically';
+    }
+  };
+
   return (
     <View style={styles.container}>
       <View style={styles.statusRow}>
@@ -32,17 +42,15 @@ const ServerStatus = () => {
         <Text style={styles.statusText}>{getStatusText()}</Text>
         {!isConnected && !isConnecting && (
           <TouchableOpacity style={styles.reconnectButton} onPress={reconnect}>
-            <Text style={styles.reconnectText}>Reconnect</Text>
+            <Text style={styles.reconnectText}>Retry</Text>
           </TouchableOpacity>
         )}
       </View>
       
+      <Text style={styles.messageText}>{getStatusMessage()}</Text>
+      
       {serverUrl && (
         <Text style={styles.urlText}>Server: {serverUrl}</Text>
-      )}
-      
-      {error && (
-        <Text style={styles.errorText}>Error: {error}</Text>
       )}
     </View>
   );
@@ -50,29 +58,32 @@ const ServerStatus = () => {
 
 const styles = StyleSheet.create({
   container: {
-    padding: 10,
-    backgroundColor: '#f5f5f5',
+    padding: 12,
+    backgroundColor: '#f8f9fa',
     borderRadius: 8,
     margin: 10,
+    borderLeftWidth: 4,
+    borderLeftColor: '#007bff',
   },
   statusRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    marginBottom: 5,
+    marginBottom: 6,
   },
   statusDot: {
-    width: 12,
-    height: 12,
-    borderRadius: 6,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
     marginRight: 8,
   },
   statusText: {
     fontSize: 16,
-    fontWeight: 'bold',
+    fontWeight: '600',
     flex: 1,
+    color: '#333',
   },
   reconnectButton: {
-    backgroundColor: '#2196F3',
+    backgroundColor: '#007bff',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 4,
@@ -80,17 +91,17 @@ const styles = StyleSheet.create({
   reconnectText: {
     color: 'white',
     fontSize: 12,
-    fontWeight: 'bold',
+    fontWeight: '600',
+  },
+  messageText: {
+    fontSize: 13,
+    color: '#666',
+    marginBottom: 4,
   },
   urlText: {
-    fontSize: 12,
-    color: '#666',
-    marginTop: 2,
-  },
-  errorText: {
-    fontSize: 12,
-    color: '#F44336',
-    marginTop: 2,
+    fontSize: 11,
+    color: '#888',
+    fontFamily: 'monospace',
   },
 });
 

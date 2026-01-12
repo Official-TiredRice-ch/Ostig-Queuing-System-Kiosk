@@ -1,5 +1,5 @@
 import apiConfig, { ENDPOINTS, getEndpoint } from '../config/api';
-import networkMonitor from '../utils/networkMonitor';
+import simpleNetworkMonitor from '../utils/simpleNetworkMonitor';
 
 class APIService {
   constructor() {
@@ -7,9 +7,9 @@ class APIService {
     this.retryQueue = [];
   }
 
-  // Enhanced fetch with automatic network handling
+  // Enhanced fetch with smarter error handling
   async fetch(endpoint, options = {}) {
-    const maxAttempts = 3;
+    const maxAttempts = 2;
     let lastError = null;
     
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -22,7 +22,7 @@ class APIService {
             'Content-Type': 'application/json',
             ...options.headers,
           },
-          timeout: 8000, // 8 second timeout
+          timeout: 6000,
           ...options,
         });
 
@@ -38,23 +38,38 @@ class APIService {
         console.error(`❌ API Error (attempt ${attempt}):`, error.message);
         lastError = error;
         
-        // If it's a network error, trigger automatic server rediscovery
-        if (this.isNetworkError(error) && attempt < maxAttempts) {
-          console.log('🔄 Network error detected, auto-rediscovering server...');
+        // Check if it's a network connectivity issue
+        if (this.isNetworkError(error)) {
+          const hasNetwork = await this.testNetworkConnectivity();
+          if (!hasNetwork) {
+            throw new Error('No internet connection. Please check your WiFi or mobile data.');
+          }
+        }
+        
+        // Only trigger rediscovery on the last attempt
+        if (this.isNetworkError(error) && attempt === maxAttempts) {
+          console.log('🔄 Final attempt failed, triggering gentle rediscovery...');
           
           try {
-            await networkMonitor.checkServerConnection();
-            // Wait a bit before retry
-            await this.delay(1000 * attempt);
+            simpleNetworkMonitor.checkServerConnection().catch(err => {
+              console.log('Background rediscovery failed:', err.message);
+            });
           } catch (rediscoveryError) {
-            console.error('❌ Auto-rediscovery failed:', rediscoveryError.message);
+            console.error('❌ Rediscovery trigger failed:', rediscoveryError.message);
           }
+        } else if (attempt < maxAttempts) {
+          await this.delay(1500);
         }
       }
     }
     
-    // If all attempts failed, throw the last error
-    throw new Error(`API call failed after ${maxAttempts} attempts: ${lastError.message}`);
+    // Check network connectivity before final error
+    const hasNetwork = await this.testNetworkConnectivity();
+    if (!hasNetwork) {
+      throw new Error('No internet connection. Please check your WiFi or mobile data.');
+    }
+    
+    throw new Error(`Unable to connect to server. Please check your connection.`);
   }
 
   // Check if error is network-related
@@ -66,12 +81,32 @@ class APIService {
       'Connection refused',
       'ECONNREFUSED',
       'timeout',
-      'Network Error'
+      'Network Error',
+      'AbortError',
+      'The operation was aborted'
     ];
     
     return networkErrorMessages.some(msg => 
       error.message.toLowerCase().includes(msg.toLowerCase())
     );
+  }
+
+  // Test if we have basic network connectivity
+  async testNetworkConnectivity() {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 2000);
+      
+      const response = await fetch('https://www.google.com/favicon.ico', {
+        method: 'HEAD',
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeoutId);
+      return response.ok;
+    } catch (error) {
+      return false;
+    }
   }
 
   // Utility delay function
@@ -108,20 +143,33 @@ class APIService {
     return await this.fetch(ENDPOINTS.QUEUE_STATS);
   }
 
-  // Health check with automatic recovery
+  // Health check with better error handling
   async checkHealth() {
     try {
-      return await this.fetch(ENDPOINTS.HEALTH);
+      // Try a simple endpoint that we know exists
+      const url = await getEndpoint('/api/queue');
+      console.log('🧪 Health check URL:', url);
+      
+      const response = await fetch(url, {
+        method: 'HEAD',
+        timeout: 5000,
+      });
+      
+      if (response.ok) {
+        console.log('✅ Health check passed');
+        return { status: 'OK', timestamp: new Date().toISOString() };
+      } else {
+        throw new Error(`Health check failed: ${response.status}`);
+      }
     } catch (error) {
-      console.log('🔄 Health check failed, triggering auto-recovery...');
-      await networkMonitor.checkServerConnection();
+      console.log('❌ Health check failed:', error.message);
       throw error;
     }
   }
 
   // Manual server rediscovery
   async rediscoverServer() {
-    return await networkMonitor.checkServerConnection();
+    return await simpleNetworkMonitor.checkServerConnection();
   }
 
   // Get current server info

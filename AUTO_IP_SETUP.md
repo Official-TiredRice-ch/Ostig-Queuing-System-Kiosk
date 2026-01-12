@@ -1,6 +1,6 @@
 # 🚀 Automatic IP Detection Setup Guide
 
-Your teller system now has **automatic IP detection**! No more manual IP configuration needed.
+Your Kiosk system now has **automatic IP detection**! No more manual IP configuration needed.
 
 ## 🎯 How It Works
 

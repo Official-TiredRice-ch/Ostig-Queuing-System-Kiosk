@@ -1,5 +1,5 @@
 // Network Monitor - Automatically handles network changes
-import { NetInfo } from '@react-native-community/netinfo';
+import NetInfo from '@react-native-community/netinfo';
 import apiConfig, { refreshServerConnection } from '../config/api';
 
 class NetworkMonitor {
@@ -8,6 +8,7 @@ class NetworkMonitor {
     this.lastNetworkState = null;
     this.reconnectAttempts = 0;
     this.maxReconnectAttempts = 3;
+    this.unsubscribe = null;
   }
 
   // Start monitoring network changes
@@ -17,29 +18,68 @@ class NetworkMonitor {
     console.log('🌐 Starting network monitoring...');
     this.isMonitoring = true;
 
-    // Listen for network state changes
-    this.unsubscribe = NetInfo.addEventListener(state => {
-      this.handleNetworkChange(state);
-    });
-
-    // Initial network check
-    NetInfo.fetch().then(state => {
-      this.lastNetworkState = state;
-      console.log('📡 Initial network state:', {
-        connected: state.isConnected,
-        type: state.type,
-        details: state.details
+    try {
+      // Listen for network state changes
+      this.unsubscribe = NetInfo.addEventListener(state => {
+        this.handleNetworkChange(state);
       });
-    });
+
+      // Initial network check
+      NetInfo.fetch().then(state => {
+        this.lastNetworkState = state;
+        console.log('📡 Initial network state:', {
+          connected: state.isConnected,
+          type: state.type
+        });
+      }).catch(error => {
+        console.log('⚠️ Could not fetch initial network state:', error.message);
+      });
+    } catch (error) {
+      console.log('⚠️ NetInfo not available, using fallback monitoring');
+      this.startFallbackMonitoring();
+    }
+  }
+
+  // Fallback monitoring without NetInfo
+  startFallbackMonitoring() {
+    // Simple periodic check as fallback
+    this.fallbackInterval = setInterval(async () => {
+      try {
+        // Try to reach a known endpoint to test connectivity
+        const response = await fetch('https://www.google.com/favicon.ico', {
+          method: 'HEAD',
+          timeout: 3000
+        });
+        
+        if (response.ok && !this.lastNetworkState?.isConnected) {
+          console.log('🔄 Network connectivity restored - rediscovering server...');
+          await this.rediscoverServer();
+        }
+        
+        this.lastNetworkState = { isConnected: true };
+      } catch (error) {
+        if (this.lastNetworkState?.isConnected) {
+          console.log('📡 Network connectivity lost');
+        }
+        this.lastNetworkState = { isConnected: false };
+      }
+    }, 10000); // Check every 10 seconds
   }
 
   // Stop monitoring
   stopMonitoring() {
     if (this.unsubscribe) {
       this.unsubscribe();
-      this.isMonitoring = false;
-      console.log('🛑 Network monitoring stopped');
+      this.unsubscribe = null;
     }
+    
+    if (this.fallbackInterval) {
+      clearInterval(this.fallbackInterval);
+      this.fallbackInterval = null;
+    }
+    
+    this.isMonitoring = false;
+    console.log('🛑 Network monitoring stopped');
   }
 
   // Handle network changes
@@ -60,10 +100,9 @@ class NetworkMonitor {
     else if (
       networkState.isConnected && 
       this.lastNetworkState?.isConnected &&
-      (networkState.type !== this.lastNetworkState?.type ||
-       networkState.details?.ssid !== this.lastNetworkState?.details?.ssid)
+      networkState.type !== this.lastNetworkState?.type
     ) {
-      console.log('🔄 Network changed - rediscovering server...');
+      console.log('🔄 Network type changed - rediscovering server...');
       await this.rediscoverServer();
     }
 

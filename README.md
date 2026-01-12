@@ -1,10 +1,20 @@
-# Teller Queue Management System
+# 🎫 Kiosk Queue Management System
 
-A React Native + Express.js application with SQLite database for managing customer queues.
+A modern React Native + Express.js application with SQLite database for managing customer queues with intelligent auto-discovery and seamless cross-device connectivity.
 
-## 🚀 Quick Setup for New Device/Clone
+## ✨ Features
 
-### One-Command Setup
+- **🔄 Smart Auto-Discovery**: Automatically finds backend server across devices and networks
+- **📱 Cross-Platform**: Works on iOS, Android, and Web
+- **⚡ Real-time Updates**: Live queue status and notifications
+- **🎯 Priority Queue**: Support for regular and priority customers
+- **🌐 Network Resilient**: Handles WiFi changes and network issues gracefully
+- **🔒 Offline Ready**: SQLite database with migration support
+- **🎨 Modern UI**: Clean, responsive interface with real-time connection status
+
+## 🚀 Quick Start
+
+### One-Command Setup (New Device/Clone)
 ```bash
 node setup-new-device.js
 ```
@@ -12,155 +22,248 @@ node setup-new-device.js
 This automatically:
 - ✅ Installs all dependencies (backend + frontend)
 - ✅ Detects your network IP address
-- ✅ Updates React Native configuration
-- ✅ Sets up database directory
-- ✅ Creates environment files
+- ✅ Configures React Native for your network
+- ✅ Sets up database and environment files
 - ✅ Tests backend startup
 
-### Manual Setup (if needed)
-
-1. **Install Dependencies**
-   ```bash
-   # Backend
-   cd backend
-   npm install
-   
-   # Frontend  
-   cd ../teller
-   npm install
-   ```
-
-2. **Update Network Configuration**
-   ```bash
-   # From root directory
-   node update-ip.js
-   ```
-
-3. **Start Development**
-   ```bash
-   # Backend (Terminal 1)
-   cd backend
-   npm run dev
-   
-   # Frontend (Terminal 2)
-   cd teller
-   npm start
-   ```
-
-## 🌐 Network Configuration
-
-The app automatically discovers your backend server across different devices and WiFi networks.
-
-### When You Change WiFi or Device:
+### Daily Development
 ```bash
-node update-ip.js
+# Start everything with current network detection
+npm run setup
+
+# Or start components separately
+npm run start-backend    # Backend only
+cd teller && npm start   # Frontend only
 ```
 
-### Available Commands:
+## 🌐 Network Magic
+
+### Automatic IP Detection
+The app automatically discovers your backend server - no manual IP configuration needed!
+
+**When you change WiFi or devices:**
 ```bash
-npm run update-ip      # Update IP for new network
-npm run start-backend  # Start backend server
-npm run setup         # Update IP and start backend
+npm run update-ip  # Updates IP and you're ready to go!
 ```
 
-## 📱 App Features
+### How It Works
+1. **Smart Discovery**: Scans common IP ranges to find your backend
+2. **Server Validation**: Ensures it's actually your teller backend (not random devices)
+3. **Auto-Reconnection**: Handles network changes seamlessly
+4. **Honest Status**: Shows real connection status (no fake "Connected"!)
 
-- **Priority Queue Management**: Regular and priority customers
-- **Real-time Updates**: Live queue status
-- **Auto-Discovery**: Automatically finds backend server
-- **Cross-Device**: Works on any device/network
-- **Offline-Ready**: SQLite database
-
-## 🏗️ Architecture
+## 📱 App Architecture
 
 ```
-├── backend/           # Express.js API server
-│   ├── server.js     # Main server file
-│   ├── routes/       # API routes
-│   ├── database/     # SQLite database
-│   └── utils/        # Network utilities
-├── frontend /           # React Native app
-│   ├── config/       # Auto-discovery config
-│   ├── services/     # API services
-│   ├── components/   # UI components
-│   └── hooks/        # Custom hooks
-└── setup-new-device.js # Automated setup
+├── backend/              # Express.js API Server
+│   ├── server.js        # Main server with auto IP detection
+│   ├── routes/          # API endpoints (queue, stats)
+│   ├── database/        # SQLite database
+│   ├── migrations/      # Database migrations
+│   └── utils/           # Network utilities
+├── teller/              # React Native App
+│   ├── config/          # Smart auto-discovery config
+│   ├── services/        # API services with retry logic
+│   ├── components/      # UI components
+│   ├── hooks/           # Connection management hooks
+│   └── utils/           # Network monitoring
+└── Auto-setup scripts   # One-command deployment
 ```
 
 ## 🔧 API Endpoints
 
-- `GET /api/queue` - Get all queue items
-- `POST /api/queue` - Add customer to queue
-- `PUT /api/queue/:id` - Update queue item
-- `DELETE /api/queue/:id` - Remove from queue
-- `GET /api/queue/stats` - Get queue statistics
-- `GET /health` - Health check
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/queue` | Get all queue items |
+| `POST` | `/api/queue` | Add customer to queue |
+| `PUT` | `/api/queue/:id` | Update queue item status |
+| `DELETE` | `/api/queue/:id` | Remove from queue |
+| `GET` | `/api/queue/stats` | Get queue statistics |
+| `GET` | `/health` | Health check |
+
+### Example API Usage
+```javascript
+// Add customer to queue
+POST /api/queue
+{
+  "customer_name": "John Doe",
+  "service_type": "Account Opening", 
+  "service_number": "A001",
+  "priority": "regular"
+}
+
+// Update customer status
+PUT /api/queue/123
+{
+  "status": "serving"
+}
+```
+
+## 🗄️ Database Management
+
+### Run Migrations
+```bash
+cd backend
+node manage-database.js migrate
+```
+
+### Database Commands
+```bash
+node manage-database.js schema      # Show database structure
+node manage-database.js data        # Show queue data
+node manage-database.js add-column  # Add new column
+node manage-database.js reset       # Reset database (careful!)
+```
+
+### Migration System
+- Automatic migration detection and execution
+- Version tracking to prevent duplicate runs
+- Safe column additions and schema updates
+
+## 🛠️ Available Commands
+
+| Command | Description |
+|---------|-------------|
+| `npm run setup-new-device` | Complete setup for new device/clone |
+| `npm run update-ip` | Update IP for network changes |
+| `npm run setup` | Update IP and start backend |
+| `npm run start-backend` | Start backend server only |
+| `npm run auto-start-backend` | Auto-start backend (background) |
+
+## 🌟 Smart Features
+
+### 🔍 Auto-Discovery
+- **Network Scanning**: Automatically finds backend across IP ranges
+- **Server Validation**: Confirms it's your teller backend (not random services)
+- **Priority Networks**: Prioritizes likely server locations
+- **Fallback Protection**: Graceful handling when servers aren't found
+
+### 🔄 Connection Management
+- **Real-time Monitoring**: Checks connection every 30 seconds
+- **Smart Retry**: Exponential backoff for failed connections
+- **Network Detection**: Distinguishes between WiFi issues and server problems
+- **Honest Status**: No fake "Connected" when WiFi is off!
+
+### 📱 Mobile Optimized
+- **Lightweight Requests**: Uses HEAD requests for connection testing
+- **Battery Friendly**: Efficient monitoring with minimal battery drain
+- **Offline Graceful**: Clear messaging when network is unavailable
+- **Cross-Platform**: Works on iOS, Android, and web
 
 ## 🐛 Troubleshooting
 
 ### "Server Status Disconnected"
-1. Run `node update-ip.js`
-2. Make sure backend is running: `cd backend && npm run dev`
-3. Check both devices are on same WiFi network
+```bash
+# 1. Update IP configuration
+npm run update-ip
 
-### "Error Saving Tickets"
-1. Check backend logs for errors
-2. Verify database permissions
-3. Run setup again: `node setup-new-device.js`
+# 2. Restart backend
+cd backend && npm run dev
+
+# 3. Check both devices on same WiFi
+```
+
+### "API Call Failed" Errors
+```bash
+# 1. Check backend is running
+curl http://localhost:3000/api/queue
+
+# 2. Verify network connectivity
+ping 192.168.1.19
+
+# 3. Run full setup
+npm run setup
+```
 
 ### Backend Won't Start
-1. Check if port 3000 is available
-2. Install dependencies: `cd backend && npm install`
-3. Check .env file exists
+```bash
+# 1. Install dependencies
+cd backend && npm install
 
-## 📋 Development Workflow
+# 2. Check port availability
+netstat -an | findstr :3000
 
-1. **Clone Repository**
-   ```bash
-   git clone <your-repo-url>
-   cd teller-app
-   node setup-new-device.js
-   ```
-
-2. **Daily Development**
-   ```bash
-   npm run setup  # Starts backend with current IP
-   ```
-
-3. **Change Networks**
-   ```bash
-   npm run update-ip
-   ```
-
-## 🔒 Environment Variables
-
-Backend `.env` file:
+# 3. Reset and restart
+npm run setup-new-device
 ```
-PORT=3000
-NODE_ENV=development
-```
+
+## 🔒 Security & Best Practices
+
+- **CORS Enabled**: Proper cross-origin resource sharing
+- **Input Validation**: Server-side validation for all inputs
+- **SQL Injection Protection**: Parameterized queries
+- **Environment Variables**: Sensitive config in .env files
+- **Error Handling**: Graceful error responses
 
 ## 📦 Dependencies
 
 ### Backend
-- Express.js - Web framework
-- SQLite3 - Database
-- CORS - Cross-origin requests
-- dotenv - Environment variables
+- **Express.js** - Fast web framework
+- **SQLite3** - Lightweight database
+- **CORS** - Cross-origin requests
+- **dotenv** - Environment management
 
-### Frontend
-- React Native - Mobile framework
-- Expo Router - Navigation
-- Auto-discovery - Network detection
+### Frontend  
+- **React Native** - Cross-platform mobile framework
+- **Expo Router** - Navigation system
+- **Auto-Discovery** - Smart network detection
+
+## 🚀 Deployment
+
+### Development
+```bash
+# Clone and setup
+git clone <your-repo>
+cd teller-app
+node setup-new-device.js
+
+# Start development
+npm run setup
+```
+
+### Production
+```bash
+# Backend
+cd backend
+npm start
+
+# Frontend (build for production)
+cd teller
+npm run build
+```
 
 ## 🤝 Contributing
 
-1. Clone the repo
-2. Run `node setup-new-device.js`
-3. Make your changes
-4. Test on different devices/networks
-5. Submit PR
+1. **Clone the repo**
+   ```bash
+   git clone <your-repo>
+   cd teller-app
+   ```
+
+2. **Run setup**
+   ```bash
+   node setup-new-device.js
+   ```
+
+3. **Make changes and test**
+   ```bash
+   npm run setup  # Test on different networks
+   ```
+
+4. **Submit PR**
 
 ## 📄 License
 
 MIT License - see LICENSE file for details
+
+---
+
+## 🎉 What Makes This Special
+
+- **🔄 Zero Configuration**: Works out of the box on any device/network
+- **🌐 Network Intelligent**: Handles WiFi changes automatically  
+- **📱 Mobile First**: Optimized for mobile development workflow
+- **🛠️ Developer Friendly**: One command setup, clear error messages
+- **🔒 Production Ready**: Proper error handling, security, and scalability
+
+**Built with ❤️ for seamless cross-device development**
