@@ -22,6 +22,9 @@ class APIConfig {
   constructor() {
     this.baseUrl = null;
     this.isDiscovered = false;
+    this.fallbackIP = '192.168.1.19';
+    this.fallbackIP = '192.168.1.19';
+    this.fallbackIP = '192.168.1.19';
     this.currentIP = null;
   }
 
