@@ -7,7 +7,7 @@ export default function Layout() {
         headerShown: false,
 
         // Back to the working slide_from_right animation
-        animation: 'slide_from_left',
+        
         
         // Optimized for mobile performance
         animationDuration: 200,
