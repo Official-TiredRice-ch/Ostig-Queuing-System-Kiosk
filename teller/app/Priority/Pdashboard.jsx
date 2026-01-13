@@ -172,7 +172,7 @@ export default class Pdashboard extends Component {
       <TouchableOpacity
         style={[
           styles.serviceCard,
-          this.state.isGeneratingTicket && styles.serviceCardDisabled
+          this.state.isGeneratingTicket 
         ]}
         activeOpacity={0.85}
         onPress={() => this.handleServicePress(title)}

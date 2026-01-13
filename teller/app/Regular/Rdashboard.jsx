@@ -176,7 +176,7 @@ renderServiceButton(title, icon) {
     <TouchableOpacity
       style={[
         styles.serviceCard,
-        this.state.isGeneratingTicket && styles.serviceCardDisabled
+        this.state.isGeneratingTicket
       ]}
       activeOpacity={0.85}
       onPress={() => this.handleServicePress(title)}
