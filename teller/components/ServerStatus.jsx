@@ -46,12 +46,6 @@ const ServerStatus = () => {
           </TouchableOpacity>
         )}
       </View>
-      
-      <Text style={styles.messageText}>{getStatusMessage()}</Text>
-      
-      {serverUrl && (
-        <Text style={styles.urlText}>Server: {serverUrl}</Text>
-      )}
     </View>
   );
 };

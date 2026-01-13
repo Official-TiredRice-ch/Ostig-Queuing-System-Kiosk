@@ -90,8 +90,10 @@ function createBasicTables() {
 // Routes
 const queueRoutes = require('./routes/queue');
 const discoveryRoutes = require('./routes/discovery');
+const ticketRoutes = require('./routes/tickets');
 app.use('/api/queue', queueRoutes);
 app.use('/api/discovery', discoveryRoutes);
+app.use('/api/tickets', ticketRoutes);
 
 // Test discovery route directly
 app.get('/api/test-discovery', (req, res) => {

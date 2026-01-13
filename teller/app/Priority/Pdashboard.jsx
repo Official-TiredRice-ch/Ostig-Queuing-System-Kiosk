@@ -12,6 +12,7 @@ import {
 } from 'react-native';
 import { router } from 'expo-router';
 import { getAPIEndpoints, refreshServerConnection } from '../../config/api';
+import apiService from '../../services/api';
 
 const { width, height } = Dimensions.get('window');
 
@@ -26,14 +27,8 @@ export default class Pdashboard extends Component {
       modalVisible: false,
       currentTicket: '',
       currentDateTime: '',
-      counters: {
-        T: 0,
-        SL: 0,
-        V: 0,
-        NA: 0,
-        MDS: 0,
-        PU: 0,
-      },
+      isGeneratingTicket: false,
+      todayStats: {},
     };
   }
 
@@ -60,6 +55,19 @@ export default class Pdashboard extends Component {
         useNativeDriver: true,
       })
     ).start();
+
+    // Load today's ticket statistics for priority
+    this.loadTodayStats();
+  }
+
+  async loadTodayStats() {
+    try {
+      const stats = await apiService.getTodayTicketStats();
+      this.setState({ todayStats: stats.services || {} });
+      console.log('📊 Today\'s priority ticket stats:', stats);
+    } catch (error) {
+      console.log('⚠️ Could not load today\'s priority stats:', error.message);
+    }
   }
 
   getServiceCode(title) {
@@ -83,124 +91,101 @@ export default class Pdashboard extends Component {
 
   async handleServicePress(title) {
     const code = this.getServiceCode(title);
+    const priorityCode = `PR-${code}`;
+
+    if (this.state.isGeneratingTicket) {
+      console.log('🔄 Already generating priority ticket, please wait...');
+      return;
+    }
+    
+    this.setState({ isGeneratingTicket: true });
 
     try {
-      console.log('🎫 Generating priority ticket for:', title);
+      console.log('🎫 Generating smart priority ticket for:', title);
       
-      // Get current API endpoints (auto-discovers server if needed)
-      const endpoints = await getAPIEndpoints();
-      console.log('🌐 Using server:', endpoints.QUEUE);
+      // Get the next ticket number for priority (using PR- prefix)
+      const ticketInfo = await apiService.getNextTicketNumber(priorityCode);
+      console.log('🔢 Next priority ticket info:', ticketInfo);
+      
+      const ticketNumber = ticketInfo.ticketNumber;
       
       // Save to database via API
-      const response = await fetch(endpoints.QUEUE, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          customer_name: 'Priority Customer',
-          service_type: title,
-          service_number: `PR-${code}-${this.state.counters[code] + 1}`,
-          priority: 'priority'
-        }),
+      const saveResult = await apiService.addToQueue({
+        customer_name: 'Priority Customer',
+        service_type: title,
+        service_number: ticketNumber,
+        priority: 'priority'
       });
 
-      console.log('📡 Response status:', response.status);
-
-      if (response.ok) {
-        const result = await response.json();
-        console.log('✅ Priority ticket saved:', result);
-        
-        this.setState(prevState => {
-          const newCount = prevState.counters[code] + 1;
-          const now = new Date();
-
-          return {
-            counters: {
-              ...prevState.counters,
-              [code]: newCount,
-            },
-            currentTicket: `PR-${code}-${newCount}`,
-            currentDateTime: now.toLocaleString(),
-            modalVisible: true,
-          };
-        });
-      } else {
-        const errorText = await response.text();
-        console.error('❌ Failed to save priority ticket. Status:', response.status, 'Error:', errorText);
-        
-        // Try to refresh server connection and retry once
-        try {
-          console.log('🔄 Refreshing server connection...');
-          await refreshServerConnection();
-          const newEndpoints = await getAPIEndpoints();
-          
-          const retryResponse = await fetch(newEndpoints.QUEUE, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              customer_name: 'Priority Customer',
-              service_type: title,
-              service_number: `PR-${code}-${this.state.counters[code] + 1}`,
-              priority: 'priority'
-            }),
-          });
-          
-          if (retryResponse.ok) {
-            console.log('✅ Retry successful');
-          }
-        } catch (retryError) {
-          console.log('🔄 Retry failed, showing ticket anyway');
-        }
-        
-        // Still show the ticket even if database save fails
-        this.setState(prevState => {
-          const newCount = prevState.counters[code] + 1;
-          const now = new Date();
-
-          return {
-            counters: {
-              ...prevState.counters,
-              [code]: newCount,
-            },
-            currentTicket: `PR-${code}-${newCount}`,
-            currentDateTime: now.toLocaleString(),
-            modalVisible: true,
-          };
-        });
-      }
-    } catch (error) {
-      console.error('❌ Error saving priority ticket:', error);
+      console.log('✅ Priority ticket saved to database:', saveResult);
       
-      // Still show the ticket even if there's an error
+      // Update local stats
       this.setState(prevState => {
-        const newCount = prevState.counters[code] + 1;
+        const newStats = { ...prevState.todayStats };
+        if (!newStats[priorityCode]) {
+          newStats[priorityCode] = { count: 0, lastNumber: 0 };
+        }
+        newStats[priorityCode].count += 1;
+        newStats[priorityCode].lastNumber = ticketInfo.nextNumber;
+        
         const now = new Date();
-
         return {
-          counters: {
-            ...prevState.counters,
-            [code]: newCount,
-          },
-          currentTicket: `PR-${code}-${newCount}`,
+          todayStats: newStats,
+          currentTicket: ticketNumber,
           currentDateTime: now.toLocaleString(),
           modalVisible: true,
+          isGeneratingTicket: false,
         };
       });
+      
+    } catch (error) {
+      console.error('❌ Error generating smart priority ticket:', error);
+      
+      // Fallback: try to get ticket info and show ticket anyway
+      try {
+        const fallbackTicket = await apiService.getNextTicketNumber(priorityCode);
+        const now = new Date();
+        
+        this.setState({
+          currentTicket: fallbackTicket.ticketNumber,
+          currentDateTime: now.toLocaleString(),
+          modalVisible: true,
+          isGeneratingTicket: false,
+        });
+        
+        console.log('⚠️ Showed priority ticket despite error:', fallbackTicket.ticketNumber);
+      } catch (fallbackError) {
+        console.error('❌ Priority fallback also failed:', fallbackError);
+        this.setState({ isGeneratingTicket: false });
+      }
     }
   }
 
   renderServiceButton(title, icon) {
+    const code = this.getServiceCode(title);
+    const priorityCode = `PR-${code}`;
+    const todayCount = this.state.todayStats[priorityCode]?.count || 0;
+    const lastNumber = this.state.todayStats[priorityCode]?.lastNumber || 0;
+    const nextNumber = lastNumber + 1;
+    
     return (
       <TouchableOpacity
-        style={styles.serviceCard}
+        style={[
+          styles.serviceCard,
+          this.state.isGeneratingTicket && styles.serviceCardDisabled
+        ]}
         activeOpacity={0.85}
         onPress={() => this.handleServicePress(title)}
+        disabled={this.state.isGeneratingTicket}
       >
         <View style={styles.iconContainer}>
           <Text style={styles.serviceIcon}>{icon}</Text>
         </View>
         <Text style={styles.serviceTitle}>{title}</Text>
+        
+        {/* Show next priority ticket number and today's count */}
+        <View style={styles.ticketInfo}>
+        </View>
       </TouchableOpacity>
     );
   }
@@ -391,6 +376,11 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
 
+  serviceCardDisabled: {
+    opacity: 0.6,
+    backgroundColor: '#666',
+  },
+
   iconContainer: {
     width: 50,
     height: 50,
@@ -410,6 +400,23 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '600',
     textAlign: 'center',
+    marginBottom: 8,
+  },
+
+  ticketInfo: {
+    alignItems: 'center',
+  },
+
+  nextTicketText: {
+    color: '#FFD700',
+    fontSize: 12,
+    fontWeight: 'bold',
+    marginBottom: 2,
+  },
+
+  todayCountText: {
+    color: 'rgba(255,255,255,0.7)',
+    fontSize: 10,
   },
 
   infoCard: {

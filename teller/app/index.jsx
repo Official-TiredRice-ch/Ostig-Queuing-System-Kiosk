@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
+import ServerStatus from '../components/ServerStatus'; 
 
 const { width, height } = Dimensions.get('window');
 
@@ -113,6 +114,9 @@ export default function App() {
         </View>
 
         <Text style={styles.title}>Please select your queue type</Text>
+        {/* Server Status */}
+            <ServerStatus />
+
 
         <View style={styles.buttons}>
           <TouchableOpacity

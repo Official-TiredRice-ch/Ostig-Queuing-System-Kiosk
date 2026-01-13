@@ -176,6 +176,15 @@ class APIService {
   async getServerInfo() {
     return await this.fetch('/api/discovery');
   }
+
+  // Ticket management methods
+  async getNextTicketNumber(serviceCode) {
+    return await this.fetch(`/api/tickets/next/${serviceCode}`);
+  }
+
+  async getTodayTicketStats() {
+    return await this.fetch('/api/tickets/stats/today');
+  }
 }
 
 // Export singleton instance
