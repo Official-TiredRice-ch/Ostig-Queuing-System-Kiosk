@@ -236,7 +236,7 @@ renderServiceButton(title, icon) {
 
               <TouchableOpacity
                 style={styles.backButton}
-                onPress={() => router.back()}
+                onPress={() => router.push('/')}
                 activeOpacity={0.8}
               >
                 <Text style={styles.backButtonText}>← Back</Text>
@@ -286,7 +286,13 @@ renderServiceButton(title, icon) {
 
             <TouchableOpacity
                 style={styles.closeButton}
-                onPress={() => this.setState({ modalVisible: false })}
+                onPress={() => {
+                  this.setState({ modalVisible: false });
+                  // Navigate back to index (root)
+                  setTimeout(() => {
+                    router.push('/');
+                  }, 300); // Small delay for smooth animation
+                }}
             >
                 <Text style={styles.closeButtonText}>OK</Text>
             </TouchableOpacity>

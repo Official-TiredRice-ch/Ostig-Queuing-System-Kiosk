@@ -148,6 +148,11 @@ const styles = StyleSheet.create({
     backgroundColor: '#0a3696',
   },
 
+  container: {
+    flex: 1,
+    backgroundColor: '#0a3696',
+  },
+
   background: {
     ...StyleSheet.absoluteFillObject,
   },

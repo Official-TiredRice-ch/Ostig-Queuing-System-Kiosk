@@ -2,20 +2,23 @@ import { useState, useEffect } from 'react';
 import apiService from '../services/api';
 import { getBaseUrl } from '../config/api';
 import simpleNetworkMonitor from '../utils/simpleNetworkMonitor';
+import globalServerState from '../utils/globalServerState';
 
 export const useServerConnection = () => {
-  const [serverStatus, setServerStatus] = useState('connecting');
-  const [serverUrl, setServerUrl] = useState(null);
-  const [error, setError] = useState(null);
+  const [localState, setLocalState] = useState(globalServerState.getState());
 
   const checkConnection = async () => {
     try {
-      setServerStatus('connecting');
-      setError(null);
+      globalServerState.setState({ 
+        serverStatus: 'connecting',
+        error: null,
+        isConnecting: true,
+        isConnected: false
+      });
       
       // Get current server URL
       const url = await getBaseUrl();
-      setServerUrl(url);
+      globalServerState.setState({ serverUrl: url });
       
       console.log('🧪 Testing connection to:', url);
       
@@ -31,7 +34,11 @@ export const useServerConnection = () => {
       clearTimeout(timeoutId);
       
       if (response.ok) {
-        setServerStatus('connected');
+        globalServerState.setState({ 
+          serverStatus: 'connected',
+          isConnected: true,
+          isConnecting: false
+        });
         console.log('✅ Connection test passed');
       } else {
         throw new Error(`Server responded with ${response.status}`);
@@ -39,15 +46,23 @@ export const useServerConnection = () => {
       
     } catch (err) {
       console.error('❌ Connection check failed:', err.message);
-      setError(err.message);
-      setServerStatus('disconnected');
+      globalServerState.setState({ 
+        error: err.message,
+        serverStatus: 'disconnected',
+        isConnected: false,
+        isConnecting: false
+      });
     }
   };
 
   const reconnect = async () => {
     try {
-      setServerStatus('reconnecting');
-      setError(null);
+      globalServerState.setState({ 
+        serverStatus: 'reconnecting',
+        error: null,
+        isConnecting: true,
+        isConnected: false
+      });
       
       console.log('🔄 Manual reconnection started...');
       
@@ -70,8 +85,12 @@ export const useServerConnection = () => {
         console.log('✅ Internet connectivity confirmed');
       } catch (networkError) {
         console.log('❌ No internet connection:', networkError.message);
-        setError('No internet connection. Please check your WiFi or mobile data.');
-        setServerStatus('disconnected');
+        globalServerState.setState({ 
+          error: 'No internet connection. Please check your WiFi or mobile data.',
+          serverStatus: 'disconnected',
+          isConnected: false,
+          isConnecting: false
+        });
         return;
       }
       
@@ -83,7 +102,7 @@ export const useServerConnection = () => {
       try {
         const newUrl = await simpleNetworkMonitor.checkServerConnection();
         console.log('✅ Server rediscovered:', newUrl);
-        setServerUrl(newUrl);
+        globalServerState.setState({ serverUrl: newUrl });
         
         // Now test the discovered server
         console.log('🧪 Testing discovered server...');
@@ -98,7 +117,11 @@ export const useServerConnection = () => {
         clearTimeout(timeoutId);
         
         if (testResponse.ok) {
-          setServerStatus('connected');
+          globalServerState.setState({ 
+            serverStatus: 'connected',
+            isConnected: true,
+            isConnecting: false
+          });
           console.log('✅ Manual reconnection successful');
         } else {
           throw new Error(`Server test failed: ${testResponse.status}`);
@@ -106,20 +129,34 @@ export const useServerConnection = () => {
         
       } catch (serverError) {
         console.log('❌ Server rediscovery/test failed:', serverError.message);
-        setError('Server not found or not responding');
-        setServerStatus('disconnected');
+        globalServerState.setState({ 
+          error: 'Server not found or not responding',
+          serverStatus: 'disconnected',
+          isConnected: false,
+          isConnecting: false
+        });
       }
       
     } catch (err) {
       console.error('❌ Manual reconnection failed:', err);
-      setError(err.message || 'Reconnection failed');
-      setServerStatus('disconnected');
+      globalServerState.setState({ 
+        error: err.message || 'Reconnection failed',
+        serverStatus: 'disconnected',
+        isConnected: false,
+        isConnecting: false
+      });
     }
   };
 
   useEffect(() => {
-    // Start gentle network monitoring
-    simpleNetworkMonitor.startMonitoring();
+    // Subscribe to global state changes
+    const unsubscribe = globalServerState.subscribe(setLocalState);
+    
+    // Start gentle network monitoring (only once globally)
+    if (!global.networkMonitoringStarted) {
+      simpleNetworkMonitor.startMonitoring();
+      global.networkMonitoringStarted = true;
+    }
     
     // Set up automatic reconnection callback
     global.networkReconnectionCallback = (success, serverUrl) => {
@@ -127,9 +164,13 @@ export const useServerConnection = () => {
       
       if (success && serverUrl) {
         // Don't automatically mark as connected - test it first
-        setServerStatus('connecting');
-        setServerUrl(serverUrl);
-        setError(null);
+        globalServerState.setState({ 
+          serverStatus: 'connecting',
+          serverUrl: serverUrl,
+          error: null,
+          isConnecting: true,
+          isConnected: false
+        });
         
         // Test the connection immediately
         setTimeout(async () => {
@@ -145,47 +186,68 @@ export const useServerConnection = () => {
             clearTimeout(timeoutId);
             
             if (response.ok) {
-              setServerStatus('connected');
+              globalServerState.setState({ 
+                serverStatus: 'connected',
+                isConnected: true,
+                isConnecting: false
+              });
               console.log('✅ Auto-reconnection test passed');
             } else {
               throw new Error('Connection test failed');
             }
           } catch (testError) {
             console.log('❌ Auto-reconnection test failed:', testError.message);
-            setServerStatus('disconnected');
-            setError('Server not reachable');
+            globalServerState.setState({ 
+              serverStatus: 'disconnected',
+              error: 'Server not reachable',
+              isConnected: false,
+              isConnecting: false
+            });
           }
         }, 500);
         
       } else {
-        setServerStatus('disconnected');
-        setError('Connection lost - no server found');
+        globalServerState.setState({ 
+          serverStatus: 'disconnected',
+          error: 'Connection lost - no server found',
+          isConnected: false,
+          isConnecting: false
+        });
         console.log('❌ Auto-reconnection failed - no server found');
       }
     };
     
-    // Initial connection check with delay
-    setTimeout(() => {
-      checkConnection();
-    }, 1000);
+    // Initial connection check with delay (only if not already connected)
+    const currentState = globalServerState.getState();
+    if (currentState.serverStatus === 'connecting' && !global.initialConnectionStarted) {
+      global.initialConnectionStarted = true;
+      setTimeout(() => {
+        checkConnection();
+      }, 1000);
+    }
     
     // Check connection every 60 seconds as backup (increased from 30)
-    const interval = setInterval(checkConnection, 60000);
+    const interval = setInterval(() => {
+      const state = globalServerState.getState();
+      if (state.serverStatus === 'disconnected') {
+        checkConnection();
+      }
+    }, 60000);
     
     return () => {
+      unsubscribe();
       clearInterval(interval);
-      simpleNetworkMonitor.stopMonitoring();
-      global.networkReconnectionCallback = null;
+      // Don't stop monitoring or clear callback - let it persist globally
     };
   }, []);
 
   return {
-    serverStatus,
-    serverUrl,
-    error,
+    serverStatus: localState.serverStatus,
+    serverUrl: localState.serverUrl,
+    error: localState.error,
     checkConnection,
     reconnect,
-    isConnected: serverStatus === 'connected',
-    isConnecting: serverStatus === 'connecting' || serverStatus === 'reconnecting'
+    isConnected: localState.isConnected,
+    isConnecting: localState.isConnecting
   };
 };

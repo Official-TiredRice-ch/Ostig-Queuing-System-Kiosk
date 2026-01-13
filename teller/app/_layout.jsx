@@ -6,15 +6,27 @@ export default function Layout() {
       screenOptions={{
         headerShown: false,
 
-        // MUST be none (fade still flashes)
-        animation: 'none',
+        // Back to the working slide_from_right animation
+        animation: 'slide_from_left',
+        
+        // Optimized for mobile performance
+        animationDuration: 200,
 
-        // Prevent screen from detaching
+        // Keep screens in memory for faster navigation
         detachPreviousScreen: false,
 
+        // Consistent background to prevent flashes
         contentStyle: {
           backgroundColor: '#0a3696',
         },
+        
+        // Mobile-optimized settings
+        gestureEnabled: true,
+        gestureDirection: 'horizontal',
+        animationTypeForReplace: 'push',
+        
+        // Prevent layout shifts
+        freezeOnBlur: true,
       }}
     />
   );

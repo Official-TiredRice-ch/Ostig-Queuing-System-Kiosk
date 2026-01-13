@@ -53,7 +53,7 @@ const ServerStatus = () => {
 const styles = StyleSheet.create({
   container: {
     padding: 12,
-    backgroundColor: '#f8f9fa',
+    backgroundColor: '#f8f9fa07',
     borderRadius: 8,
     margin: 10,
     borderLeftWidth: 4,
@@ -74,7 +74,8 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: '600',
     flex: 1,
-    color: '#333',
+    color: '#ffffffff',
+    textAlign: 'center',
   },
   reconnectButton: {
     backgroundColor: '#007bff',
