@@ -9,10 +9,13 @@ import {
   Dimensions,
   Animated,
   Modal,
+  Alert,
 } from 'react-native';
 import { router } from 'expo-router';
 import { getAPIEndpoints, refreshServerConnection } from '../../config/api';
 import apiService from '../../services/api';
+import thermalPrinter from '../../services/thermalPrinter';
+import PrinterStatus from '../../components/PrinterStatus';
 
 
 
@@ -32,7 +35,12 @@ export default class Rdashboard extends Component {
     currentDateTime: '',
     isGeneratingTicket: false,
     todayStats: {},
+    isPrinting: false,
   };
+
+  // Auto-timeout functionality
+  this.inactivityTimer = null;
+  this.timeoutDuration = 100000; // 10 seconds
 }
 
 
@@ -64,7 +72,36 @@ export default class Rdashboard extends Component {
 
     // Load today's ticket statistics
     this.loadTodayStats();
+
+    // Start inactivity timer
+    this.startInactivityTimer();
   }
+
+  componentWillUnmount() {
+    // Clear timer when component unmounts
+    this.clearInactivityTimer();
+  }
+
+  // Inactivity timer functions
+  startInactivityTimer = () => {
+    this.clearInactivityTimer();
+    this.inactivityTimer = setTimeout(() => {
+      console.log('⏰ Auto-timeout: Returning to index due to inactivity');
+      router.push('/');
+    }, this.timeoutDuration);
+  };
+
+  clearInactivityTimer = () => {
+    if (this.inactivityTimer) {
+      clearTimeout(this.inactivityTimer);
+      this.inactivityTimer = null;
+    }
+  };
+
+  resetInactivityTimer = () => {
+    console.log('👆 User activity detected - resetting timer');
+    this.startInactivityTimer();
+  };
 
   async loadTodayStats() {
     try {
@@ -98,6 +135,9 @@ export default class Rdashboard extends Component {
 async handleServicePress(title) {
   const code = this.getServiceCode(title);
   
+  // Reset inactivity timer on user interaction
+  this.resetInactivityTimer();
+  
   if (this.state.isGeneratingTicket) {
     console.log('🔄 Already generating ticket, please wait...');
     return;
@@ -123,6 +163,9 @@ async handleServicePress(title) {
     });
 
     console.log('✅ Ticket saved to database:', saveResult);
+    
+    // Print the ticket
+    await this.printTicket(ticketNumber, title);
     
     // Update local stats
     this.setState(prevState => {
@@ -165,6 +208,51 @@ async handleServicePress(title) {
     }
   }
 }
+
+  // Print ticket to thermal printer
+  async printTicket(ticketNumber, serviceType) {
+    try {
+      this.setState({ isPrinting: true });
+      
+      // Format date for printing
+      const now = new Date();
+      const formattedDate = now.toLocaleDateString('en-US', {
+        month: 'short',
+        day: '2-digit', 
+        year: 'numeric'
+      }) + ' ' + now.toLocaleTimeString('en-US', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: true
+      });
+      
+      console.log('🖨️ Attempting to print ticket:', ticketNumber);
+      
+      await thermalPrinter.printTicket(ticketNumber, serviceType, formattedDate);
+      
+      console.log('✅ Ticket printed successfully');
+      
+    } catch (error) {
+      console.error('❌ Print failed:', error);
+      
+      // Show user-friendly error message
+      let errorMessage = 'Failed to print ticket.';
+      if (error.message.includes('Bluetooth')) {
+        errorMessage = 'Bluetooth printer not connected. Please check printer connection.';
+      } else if (error.message.includes('No printer')) {
+        errorMessage = 'No printer found. Please connect XP-58H thermal printer.';
+      }
+      
+      Alert.alert(
+        'Print Error', 
+        errorMessage + '\n\nTicket saved to queue successfully.',
+        [{ text: 'OK' }]
+      );
+    } finally {
+      this.setState({ isPrinting: false });
+    }
+  }
 
 renderServiceButton(title, icon) {
   const code = this.getServiceCode(title);
@@ -224,10 +312,16 @@ renderServiceButton(title, icon) {
           />
         </View>
 
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          showsVerticalScrollIndicator={false}
+        <TouchableOpacity 
+          style={styles.activityDetector}
+          activeOpacity={1}
+          onPress={this.resetInactivityTimer}
         >
+          <ScrollView
+            contentContainerStyle={styles.scrollContent}
+            showsVerticalScrollIndicator={false}
+            onScrollBeginDrag={this.resetInactivityTimer}
+          >
           <View style={styles.container}>
             {/* Header */}
             <View style={styles.header}>
@@ -236,14 +330,18 @@ renderServiceButton(title, icon) {
 
               <TouchableOpacity
                 style={styles.backButton}
-                onPress={() => router.push('/')}
+                onPress={() => {
+                  this.clearInactivityTimer(); // Clear timer when manually navigating
+                  router.push('/');
+                }}
                 activeOpacity={0.8}
               >
                 <Text style={styles.backButtonText}>← Back</Text>
               </TouchableOpacity>
             </View>
 
-            
+            {/* Printer Status */}
+            <PrinterStatus />
 
             {/* Services */}
             <View style={styles.servicesGrid}>
@@ -267,7 +365,8 @@ renderServiceButton(title, icon) {
               © {new Date().getFullYear()} Open Space Technologies Inc.
             </Text>
           </View>
-        </ScrollView>
+          </ScrollView>
+        </TouchableOpacity>
 
         <Modal
           transparent
@@ -284,9 +383,16 @@ renderServiceButton(title, icon) {
                 {this.state.currentDateTime}
             </Text>
 
+            {this.state.isPrinting && (
+              <Text style={styles.printingText}>
+                🖨️ Printing ticket...
+              </Text>
+            )}
+
             <TouchableOpacity
                 style={styles.closeButton}
                 onPress={() => {
+                  this.clearInactivityTimer(); // Clear timer when manually navigating
                   this.setState({ modalVisible: false });
                   // Navigate back to index (root)
                   setTimeout(() => {
@@ -308,6 +414,10 @@ const styles = StyleSheet.create({
   safeArea: {
     flex: 1,
     backgroundColor: '#0a3696',
+  },
+
+  activityDetector: {
+    flex: 1,
   },
 
   background: {
@@ -486,6 +596,13 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: '#555',
     marginBottom: 20,
+    },
+
+    printingText: {
+      fontSize: 14,
+      color: '#FF9800',
+      marginBottom: 10,
+      fontWeight: '600',
     },
 
     closeButton: {
