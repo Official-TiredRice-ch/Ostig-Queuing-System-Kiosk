@@ -8,10 +8,19 @@
     "auto-start-backend": "cd backend && node auto-start.js",
     "setup": "npm run update-ip && npm run start-backend",
     "auto-setup": "npm run update-ip && npm run auto-start-backend",
-    "install-all": "cd backend && npm install && cd ../teller && npm install"
+    "install-all": "cd backend && npm install && cd ../teller && npm install",
+    "android": "expo run:android",
+    "ios": "expo run:ios"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",
+    "expo": "^54.0.31",
+    "expo-router": "~6.0.21",
+    "expo-status-bar": "~3.0.9",
+    "expo-updates": "~29.0.16",
+    "react": "^19.2.3",
+    "react-dom": "^19.2.3",
+    "react-native": "0.81.5",
     "react-native-network-info": "^5.2.2"
   }
 }

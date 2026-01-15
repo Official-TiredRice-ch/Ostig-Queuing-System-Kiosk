@@ -1,173 +1,66 @@
-import { PermissionsAndroid, Platform, NativeModules } from 'react-native';
+import { Platform, NativeModules } from 'react-native';
 
-// Import the ESC/POS Bluetooth printer library
-let BluetoothManager, BluetoothEscposPrinter;
-let hasLibrary = false;
-
-try {
-  const BluetoothLib = require('react-native-bluetooth-escpos-printer');
-  BluetoothManager = BluetoothLib.BluetoothManager;
-  BluetoothEscposPrinter = BluetoothLib.BluetoothEscposPrinter;
-  hasLibrary = true;
-  console.log('✅ Bluetooth printer library loaded');
-} catch (error) {
-  console.log('❌ Bluetooth printer library not found');
-  hasLibrary = false;
-}
-
-// Check for imin built-in printer
+// Try to access imin's built-in printer
 let IminPrinter = null;
 let hasIminPrinter = false;
 
 try {
-  // Try to access imin's native printer module
-  IminPrinter = NativeModules.IminPrinter || NativeModules.PrinterModule;
+  // Imin devices have built-in printer modules
+  IminPrinter = NativeModules.IminPrinter || 
+                NativeModules.PrinterModule ||
+                NativeModules.SunmiInnerPrinter;
+  
   if (IminPrinter) {
     hasIminPrinter = true;
-    console.log('✅ Imin built-in printer detected');
+    console.log('✅ Built-in printer detected:', Object.keys(IminPrinter));
+  } else {
+    console.log('⚠️ No built-in printer module found');
   }
 } catch (error) {
-  console.log('ℹ️ Not an imin device or imin printer not available');
+  console.log('ℹ️ Not a device with built-in printer');
   hasIminPrinter = false;
 }
 
 class SimplePrinterService {
   constructor() {
-    this.connectedPrinter = null;
-    this.isConnected = false;
-    this.printerType = 'none';
+    this.isConnected = hasIminPrinter;
+    this.printerType = hasIminPrinter ? 'Built-in' : 'None';
     
-    // Check what printer types are available
-    if (hasIminPrinter) {
-      this.printerType = 'imin';
-      this.isConnected = true; // imin printer is always "connected"
-      console.log('🖨️ Using imin built-in printer');
-    } else if (hasLibrary) {
-      this.printerType = 'bluetooth';
-      console.log('🖨️ Using Bluetooth printer');
-    } else {
-      console.log('⚠️ No printer available');
-    }
+    console.log('🖨️ Printer Service initialized');
+    console.log('📱 Has built-in printer:', hasIminPrinter);
   }
 
-  // Request Bluetooth permissions
-  async requestPermissions() {
-    if (Platform.OS !== 'android') return true;
-    
-    try {
-      const permissions = [
-        PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION,
-        PermissionsAndroid.PERMISSIONS.ACCESS_COARSE_LOCATION,
-      ];
-
-      if (Platform.Version >= 31) {
-        permissions.push('android.permission.BLUETOOTH_SCAN');
-        permissions.push('android.permission.BLUETOOTH_CONNECT');
-      }
-      
-      const granted = await PermissionsAndroid.requestMultiple(permissions);
-      console.log('📱 Permissions:', granted);
-      return true;
-    } catch (err) {
-      console.error('❌ Permission error:', err);
-      return false;
-    }
-  }
-
-  // Scan for ALL paired Bluetooth devices (any printer)
-  async scanForPrinters() {
-    console.log('🔍 Scanning for ALL paired Bluetooth devices...');
-    
-    if (!hasLibrary) {
-      console.log('❌ No printer library');
-      return { bluetooth: [] };
-    }
-
-    try {
-      await this.requestPermissions();
-      
-      const devices = await BluetoothManager.pairedDevices();
-      console.log('📱 ALL Paired devices:', devices);
-      
-      // Return ALL paired devices - no filtering!
-      // User can use ANY Bluetooth device as printer
-      console.log(`🖨️ Found ${devices.length} paired device(s) - will use first one`);
-      return { bluetooth: devices };
-    } catch (error) {
-      console.error('❌ Scan error:', error);
-      return { bluetooth: [] };
-    }
-  }
-
-  // Connect to printer
-  async connectToPrinter(printer) {
-    if (!hasLibrary) {
-      console.log('❌ No printer library - cannot connect');
-      return false;
-    }
-
-    try {
-      console.log('🔌 Connecting to:', printer.name);
-      
-      const address = printer.address.replace(/-/g, ':');
-      await BluetoothManager.connect(address);
-      
-      this.connectedPrinter = printer;
-      this.isConnected = true;
-      
-      console.log('✅ Connected to printer');
-      return true;
-    } catch (error) {
-      console.error('❌ Connection failed:', error);
-      this.isConnected = false;
-      return false;
-    }
-  }
-
-  // Auto-connect to first available paired device
-  async autoConnect() {
-    console.log('🔄 Auto-connecting to first paired Bluetooth device...');
-    
-    const result = await this.scanForPrinters();
-    
-    if (result.bluetooth.length > 0) {
-      console.log(`📱 Using: ${result.bluetooth[0].name || 'Unknown device'}`);
-      return await this.connectToPrinter(result.bluetooth[0]);
-    }
-    
-    console.log('⚠️ No paired Bluetooth devices found');
-    console.log('💡 Pair your printer in Bluetooth settings first');
-    return false;
-  }
-
-  // Print simple ticket - Works with imin built-in printer OR Bluetooth printer
+  // Print ticket using built-in printer
   async printTicket(ticketNumber, serviceType, dateTime) {
-    console.log('🖨️ Printing ticket:', ticketNumber);
-    console.log('📱 Printer type:', this.printerType);
+    console.log('🖨️ Attempting to print:', ticketNumber);
     
-    // Try imin built-in printer first (if available)
-    if (hasIminPrinter && IminPrinter) {
-      console.log('🖨️ Using imin built-in printer...');
-      return await this.printToImin(ticketNumber, serviceType, dateTime);
-    }
-    
-    // Fall back to Bluetooth printer
-    if (!hasLibrary) {
-      console.log('❌ Cannot print - no printer available');
-      console.log('🎫 Would print:', ticketNumber, serviceType, dateTime);
+    if (!hasIminPrinter || !IminPrinter) {
+      console.log('❌ No built-in printer available');
+      console.log('📄 TICKET INFO:');
+      console.log('================================');
+      console.log('      QUEUE TICKET');
+      console.log('================================');
+      console.log('');
+      console.log(`Service: ${serviceType}`);
+      console.log('');
+      console.log(ticketNumber);
+      console.log('');
+      console.log(dateTime);
+      console.log('');
+      console.log('Please wait for your number');
+      console.log('to be called.');
+      console.log('');
+      console.log('Thank you!');
+      console.log('================================');
       return false;
     }
 
-    return await this.printToBluetooth(ticketNumber, serviceType, dateTime);
-  }
-
-  // Print to imin built-in printer
-  async printToImin(ticketNumber, serviceType, dateTime) {
     try {
-      console.log('📄 Printing to imin built-in printer...');
+      console.log('📄 Printing to built-in printer...');
+      console.log('🔍 Available methods:', Object.keys(IminPrinter));
       
-      // Simple text printing for imin
-      const text = `
+      // Build the ticket text
+      const ticket = `
 ================================
       QUEUE TICKET
 ================================
@@ -185,82 +78,85 @@ Thank you!
 
 
 `;
+
+      // Try different printing methods that imin might have
+      let printed = false;
       
-      // Try different imin printer methods
-      if (IminPrinter.printText) {
-        await IminPrinter.printText(text);
-      } else if (IminPrinter.print) {
-        await IminPrinter.print(text);
-      } else if (IminPrinter.printString) {
-        await IminPrinter.printString(text);
-      } else {
-        console.log('⚠️ Imin printer method not found, trying raw print...');
-        // Try to print line by line
-        const lines = text.split('\n');
-        for (const line of lines) {
-          if (IminPrinter.printLine) {
+      // Method 1: printText
+      if (IminPrinter.printText && !printed) {
+        try {
+          console.log('🔧 Trying printText...');
+          await IminPrinter.printText(ticket);
+          printed = true;
+          console.log('✅ Printed using printText');
+        } catch (e) {
+          console.log('⚠️ printText failed:', e.message);
+        }
+      }
+      
+      // Method 2: print
+      if (IminPrinter.print && !printed) {
+        try {
+          console.log('🔧 Trying print...');
+          await IminPrinter.print(ticket);
+          printed = true;
+          console.log('✅ Printed using print');
+        } catch (e) {
+          console.log('⚠️ print failed:', e.message);
+        }
+      }
+      
+      // Method 3: printString
+      if (IminPrinter.printString && !printed) {
+        try {
+          console.log('🔧 Trying printString...');
+          await IminPrinter.printString(ticket);
+          printed = true;
+          console.log('✅ Printed using printString');
+        } catch (e) {
+          console.log('⚠️ printString failed:', e.message);
+        }
+      }
+      
+      // Method 4: printRawData
+      if (IminPrinter.printRawData && !printed) {
+        try {
+          console.log('🔧 Trying printRawData...');
+          await IminPrinter.printRawData(ticket);
+          printed = true;
+          console.log('✅ Printed using printRawData');
+        } catch (e) {
+          console.log('⚠️ printRawData failed:', e.message);
+        }
+      }
+      
+      // Method 5: Try line by line
+      if (IminPrinter.printLine && !printed) {
+        try {
+          console.log('🔧 Trying printLine (line by line)...');
+          const lines = ticket.split('\n');
+          for (const line of lines) {
             await IminPrinter.printLine(line);
           }
+          printed = true;
+          console.log('✅ Printed using printLine');
+        } catch (e) {
+          console.log('⚠️ printLine failed:', e.message);
         }
       }
       
-      console.log('✅ TICKET PRINTED TO IMIN PRINTER!');
-      return true;
-      
-    } catch (error) {
-      console.error('❌ Imin print failed:', error);
-      console.log('🎫 Failed to print:', ticketNumber, serviceType, dateTime);
-      return false;
-    }
-  }
-
-  // Print to Bluetooth printer
-  async printToBluetooth(ticketNumber, serviceType, dateTime) {
-    try {
-      // Auto-connect if not connected
-      if (!this.isConnected) {
-        console.log('🔗 Not connected, connecting now...');
-        const connected = await this.autoConnect();
-        if (!connected) {
-          console.log('❌ Could not connect to Bluetooth printer');
-          return false;
-        }
+      if (printed) {
+        console.log('✅ TICKET PRINTED SUCCESSFULLY!');
+        return true;
+      } else {
+        console.log('❌ No working print method found');
+        console.log('📋 Available methods:', Object.keys(IminPrinter));
+        return false;
       }
 
-      console.log('📄 Sending to Bluetooth printer...');
-      
-      // Simple text printing - exactly like your console.log format
-      await BluetoothEscposPrinter.printerAlign(BluetoothEscposPrinter.ALIGN.CENTER);
-      await BluetoothEscposPrinter.printText("================================\n", {});
-      await BluetoothEscposPrinter.printText("      QUEUE TICKET\n", {});
-      await BluetoothEscposPrinter.printText("================================\n", {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      
-      await BluetoothEscposPrinter.printerAlign(BluetoothEscposPrinter.ALIGN.LEFT);
-      await BluetoothEscposPrinter.printText(`Service: ${serviceType}\n`, {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      
-      await BluetoothEscposPrinter.printerAlign(BluetoothEscposPrinter.ALIGN.CENTER);
-      await BluetoothEscposPrinter.printText(`${ticketNumber}\n`, {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      
-      await BluetoothEscposPrinter.printText(`${dateTime}\n`, {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      
-      await BluetoothEscposPrinter.printText("Please wait for your number\n", {});
-      await BluetoothEscposPrinter.printText("to be called.\n", {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      
-      await BluetoothEscposPrinter.printText("Thank you!\n", {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      await BluetoothEscposPrinter.printText("\n", {});
-      
-      console.log('✅ TICKET PRINTED TO BLUETOOTH PRINTER!');
-      return true;
-
     } catch (error) {
-      console.error('❌ Bluetooth print failed:', error);
-      console.log('🎫 Failed to print:', ticketNumber, serviceType, dateTime);
+      console.error('❌ Print failed:', error);
+      console.log('📄 Ticket info:', ticketNumber, serviceType, dateTime);
       return false;
     }
   }
@@ -269,31 +165,31 @@ Thank you!
   getStatus() {
     return {
       isConnected: this.isConnected,
-      printerType: this.printerType === 'imin' ? 'Imin Built-in' : 
-                   this.printerType === 'bluetooth' ? 'Bluetooth' : 'None',
-      printerName: this.printerType === 'imin' ? 'Imin Printer' : 
-                   (this.connectedPrinter?.name || 'Not connected'),
-      hasLibrary: hasLibrary || hasIminPrinter
+      printerType: this.printerType,
+      printerName: hasIminPrinter ? 'Built-in Printer' : 'None',
+      hasLibrary: hasIminPrinter
     };
   }
 
-  // Disconnect
-  async disconnect() {
-    if (this.isConnected && hasLibrary) {
-      try {
-        await BluetoothManager.disconnect();
-        console.log('📱 Disconnected');
-      } catch (error) {
-        console.error('❌ Disconnect error:', error);
-      }
-    }
-    this.isConnected = false;
-    this.connectedPrinter = null;
+  // Dummy methods for compatibility
+  async scanForPrinters() {
+    return { bluetooth: [] };
   }
 
-  // Alias for compatibility
+  async connectToPrinter() {
+    return hasIminPrinter;
+  }
+
+  async autoConnect() {
+    return hasIminPrinter;
+  }
+
   async scanAndConnect() {
-    return await this.autoConnect();
+    return hasIminPrinter;
+  }
+
+  async disconnect() {
+    console.log('📱 Disconnect called');
   }
 }
 

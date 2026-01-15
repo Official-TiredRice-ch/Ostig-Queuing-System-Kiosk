@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "extra": {
+      "eas": {
+        "projectId": "c00b4b9e-e9ce-49fb-99bf-ee74b50a0817"
+      }
+    },
+    "android": {
+      "package": "tiredrice.kiosk",
+      "runtimeVersion": "1.0.0"
+    },
+    "plugins": [
+      "expo-router"
+    ],
+    "updates": {
+      "url": "https://u.expo.dev/c00b4b9e-e9ce-49fb-99bf-ee74b50a0817"
+    },
+    "ios": {}
+  }
+}
