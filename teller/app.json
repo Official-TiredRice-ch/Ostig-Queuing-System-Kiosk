@@ -29,8 +29,19 @@
         "BLUETOOTH_SCAN",
         "BLUETOOTH_CONNECT",
         "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_FINE_LOCATION",
+        "ACCESS_COARSE_LOCATION",
+        "BLUETOOTH",
+        "BLUETOOTH_ADMIN",
+        "BLUETOOTH_SCAN",
+        "BLUETOOTH_CONNECT",
+        "INTERNET",
         "ACCESS_NETWORK_STATE"
-      ]
+      ],
+      "runtimeVersion": {
+        "policy": "appVersion"
+      }
     },
     "web": {
       "favicon": "./assets/favicon.png"
@@ -53,6 +64,9 @@
         "projectId": "c00b4b9e-e9ce-49fb-99bf-ee74b50a0817"
       }
     },
-    "owner": "tiredrice"
+    "owner": "tiredrice",
+    "updates": {
+      "url": "https://u.expo.dev/c00b4b9e-e9ce-49fb-99bf-ee74b50a0817"
+    }
   }
 }

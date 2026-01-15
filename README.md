@@ -4,7 +4,7 @@ A complete queue management system with React Native mobile app and Express.js b
 
 ---
 
-## 📁 Project Structure
+## 📁 Clean Project Structure
 
 ```
 OpenSpaceTechnologiesInc/
@@ -13,8 +13,10 @@ OpenSpaceTechnologiesInc/
 ├── 📚 docs/                # All documentation and guides
 ├── 🔧 scripts/             # Setup and utility scripts
 ├── 🧪 test-scripts/        # Testing and debugging scripts
-└── 📄 README.md            # This file
+└── 📄 README.md            # This file (only file in root!)
 ```
+
+**Root directory has only 1 markdown file - this README!** ✨
 
 ---
 
@@ -28,7 +30,7 @@ npm start
 ```
 Backend runs on: `http://localhost:3000`
 
-### 2. Start Mobile App
+### 2. Start Mobile App (Development)
 
 **For Testing (Expo Go):**
 ```bash
@@ -37,54 +39,28 @@ npm install
 npx expo start
 ```
 
-**For Imin Printer (Development Build):**
+**For Imin Printer (Build Required):**
 ```bash
 cd teller
-npx expo run:android
+eas build --profile development --platform android
 ```
 
----
-
-## 📱 Mobile App Features
-
-- ✅ **Regular Queue** - Standard customer queue
-- ✅ **Priority Queue** - Priority customer queue  
-- ✅ **Smart Ticket Numbering** - Daily reset, continuous numbering
-- ✅ **Auto-Discovery** - Finds backend server automatically
-- ✅ **Network Monitoring** - Honest connection status
-- ✅ **Auto-Timeout** - Returns to home after 10 seconds inactivity
-- ✅ **Thermal Printing** - Prints tickets to imin built-in printer
-
----
-
-## 🖥️ Backend Features
-
-- ✅ **SQLite Database** - Persistent queue storage
-- ✅ **RESTful API** - Clean API endpoints
-- ✅ **Migration System** - Database schema management
-- ✅ **Auto-Discovery** - Broadcasts server location
-- ✅ **CORS Enabled** - Cross-origin support
+**Important:** Always run EAS commands from the `teller/` directory!
 
 ---
 
 ## 📚 Documentation
 
-All guides are in the `docs/` folder:
+All guides are organized in the `docs/` folder:
 
-### Setup Guides
-- `AUTO_IP_SETUP.md` - Automatic IP configuration
-- `BUILD_FOR_IMIN.md` - Build app for imin printer
-- `WHY_NO_PRINT.md` - Troubleshooting printing issues
+- **[docs/README.md](docs/README.md)** - Documentation index
+- **[docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)** - How to build correctly
+- **[docs/QUICK_FIX.md](docs/QUICK_FIX.md)** - Quick solutions
+- **[docs/FIX_APP_CRASH.md](docs/FIX_APP_CRASH.md)** - Fix app crashes
+- **[docs/IMIN_PRINTER_GUIDE.md](docs/IMIN_PRINTER_GUIDE.md)** - Imin printer setup
+- And more...
 
-### Printer Guides
-- `IMIN_PRINTER_GUIDE.md` - Imin built-in printer setup
-- `POS58D9168_SETUP_GUIDE.md` - POS58D9168 printer setup
-- `THERMAL_PRINTER_GUIDE.md` - General thermal printer guide
-- `MANUAL_PRINTING_GUIDE.md` - Manual printing instructions
-
-### Technical Guides
-- `PRINTER_FIX_SUMMARY.md` - Printer troubleshooting
-- `FINAL_PRINT_SOLUTION.md` - Complete printing solution
+**Start here:** [docs/README.md](docs/README.md)
 
 ---
 
@@ -92,18 +68,13 @@ All guides are in the `docs/` folder:
 
 All scripts are in the `scripts/` folder:
 
-### Batch Files (Windows)
-- `start-teller-backend.bat` - Start backend server
-- `start-teller-app.bat` - Start complete system
-- `start-backend-silent.bat` - Start backend in background
-- `stop-teller-app.bat` - Stop all services
-- `clear-queue-data.bat` - Clear queue database
-- `build-for-imin.bat` - Build app for imin printer
+- **start-teller-app.bat** - Start complete system
+- **start-teller-backend.bat** - Start backend only
+- **rebuild-app.bat** - Rebuild app with fixes
+- **clear-queue-data.bat** - Clear queue database
+- And more...
 
-### Setup Scripts
-- `setup-new-device.js` - Setup new device
-- `install-auto-start.js` - Install auto-start
-- `update-ip.js` - Update server IP
+**See all scripts:** [scripts/README.md](scripts/README.md)
 
 ---
 
@@ -111,159 +82,88 @@ All scripts are in the `scripts/` folder:
 
 All test scripts are in the `test-scripts/` folder:
 
-- `test-api.js` - Test API endpoints
-- `test-database.js` - Test database operations
-- `test-printer.js` - Test printer connection
-- `test-real-printer.js` - Test real printer
-- `test-bluetooth-package.js` - Test Bluetooth package
-- `diagnose-printer.js` - Diagnose printer issues
-- `check-permissions.js` - Check Bluetooth permissions
+- **test-api.js** - Test API endpoints
+- **test-printer.js** - Test printer connection
+- **diagnose-printer.js** - Diagnose printer issues
+- And more...
+
+**See all tests:** [test-scripts/README.md](test-scripts/README.md)
 
 ---
 
 ## 🖨️ Printing Setup
 
-### For Imin Devices (Built-in Printer)
+### For Imin Devices
 
-1. **Build development build:**
+1. Navigate to teller folder:
    ```bash
    cd teller
-   npx expo run:android
    ```
 
-2. **Test printing:**
-   - Open app on imin device
-   - Press any service button
-   - Ticket prints automatically!
+2. Build development build:
+   ```bash
+   eas build --profile development --platform android
+   ```
 
-### For Other Devices (Bluetooth Printer)
+3. Install APK on imin device
 
-1. **Pair your printer** in Bluetooth settings
-2. **Build development build** (same as above)
-3. **Test printing**
+4. Test printing!
 
-**Note:** Expo Go doesn't support printer access. You must build a development build.
+**Full guide:** [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)
 
 ---
 
-## 📊 Database Management
+## 🎯 Common Tasks
 
-### View Database Schema
+### Start Development
 ```bash
-cd backend
-node manage-database.js view
+scripts/start-teller-app.bat
 ```
 
-### Run Migrations
-```bash
-cd backend
-node manage-database.js migrate
-```
-
-### Clear Queue Data
-```bash
-cd backend
-node clear-queue.js
-```
-
-Or use: `scripts/clear-queue-data.bat`
-
----
-
-## 🌐 Network Configuration
-
-The system uses **automatic IP discovery**:
-- Backend broadcasts its IP address
-- Mobile app finds backend automatically
-- No manual configuration needed!
-
-To manually update IP:
-```bash
-node scripts/update-ip.js
-```
-
----
-
-## 🎯 API Endpoints
-
-### Queue Management
-- `GET /api/queue` - Get all queue items
-- `POST /api/queue` - Add to queue
-- `PUT /api/queue/:id` - Update queue item
-- `DELETE /api/queue/:id` - Remove from queue
-
-### Ticket Management
-- `GET /api/tickets/next/:serviceCode` - Get next ticket number
-- `GET /api/tickets/stats/today` - Get today's statistics
-
-### System
-- `GET /api/health` - Health check
-- `GET /api/discover` - Server discovery
-
----
-
-## 🛠️ Development
-
-### Backend Development
-```bash
-cd backend
-npm install
-npm start
-```
-
-### Mobile App Development
+### Build for Imin
 ```bash
 cd teller
-npm install
-npx expo start
+eas build --profile development --platform android
 ```
 
-### Build for Production
+### Clear Queue
 ```bash
-cd teller
-npx expo build:android
+scripts/clear-queue-data.bat
+```
+
+### Test Printer
+```bash
+node test-scripts/test-printer.js
 ```
 
 ---
 
-## 📦 Dependencies
+## 📖 Project Organization
 
-### Backend
-- Express.js - Web framework
-- SQLite3 - Database
-- CORS - Cross-origin support
-- dgram - UDP broadcasting
+### Root Directory (Super Clean!)
+- Only README.md and essential config files
+- Everything else organized in folders
 
-### Mobile App
-- Expo - React Native framework
-- Expo Router - Navigation
-- AsyncStorage - Local storage
-- NetInfo - Network monitoring
-- Axios - HTTP client
+### Documentation (docs/)
+- All guides and documentation
+- Indexed in docs/README.md
 
----
+### Scripts (scripts/)
+- Batch files and utility scripts
+- Indexed in scripts/README.md
 
-## 🤝 Contributing
-
-1. Keep code clean and organized
-2. Test before committing
-3. Update documentation
-4. Follow existing code style
+### Tests (test-scripts/)
+- All testing and debugging scripts
+- Indexed in test-scripts/README.md
 
 ---
 
-## 📞 Support
+## 🆘 Need Help?
 
-For issues or questions:
-1. Check documentation in `docs/` folder
-2. Run diagnostic scripts in `test-scripts/` folder
-3. Check console logs for errors
-
----
-
-## 📄 License
-
-Private project - Open Space Technologies Inc.
+1. **Check documentation:** [docs/README.md](docs/README.md)
+2. **Quick fixes:** [docs/QUICK_FIX.md](docs/QUICK_FIX.md)
+3. **Build issues:** [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)
+4. **Printer issues:** [docs/IMIN_PRINTER_GUIDE.md](docs/IMIN_PRINTER_GUIDE.md)
 
 ---
 
@@ -274,9 +174,10 @@ Private project - Open Space Technologies Inc.
 scripts/start-teller-app.bat
 ```
 
-**Stop everything:**
+**Build for imin:**
 ```bash
-scripts/stop-teller-app.bat
+cd teller
+eas build --profile development --platform android
 ```
 
 **Clear queue:**
@@ -284,11 +185,8 @@ scripts/stop-teller-app.bat
 scripts/clear-queue-data.bat
 ```
 
-**Build for imin:**
-```bash
-scripts/build-for-imin.bat
-```
-
 ---
 
 **Made with ❤️ by Open Space Technologies Inc.**
+
+**Project is clean and organized!** ✨

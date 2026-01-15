@@ -21,6 +21,7 @@
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "react-native": "0.81.5",
-    "react-native-network-info": "^5.2.2"
+    "react-native-network-info": "^5.2.2",
+    "react-native-thermal-receipt-printer": "^1.2.0-rc.2"
   }
 }
