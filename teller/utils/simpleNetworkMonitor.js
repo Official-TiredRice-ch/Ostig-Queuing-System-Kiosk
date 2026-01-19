@@ -1,70 +1,69 @@
-// Simple Network Monitor - Less aggressive, more reliable
-import { refreshServerConnection } from '../config/api';
+// Simple Network Monitor - Uses new auto-discovery
+import { rediscoverServer, getBaseUrl } from '../config/api';
 
 class SimpleNetworkMonitor {
   constructor() {
     this.isMonitoring = false;
     this.lastServerCheck = null;
     this.reconnectAttempts = 0;
-    this.maxReconnectAttempts = 2; // Reduced from 3
+    this.maxReconnectAttempts = 2;
     this.checkInterval = null;
     this.isReconnecting = false;
     this.consecutiveFailures = 0;
   }
 
-  // Start monitoring with less frequent checks
   startMonitoring() {
     if (this.isMonitoring) return;
     
-    console.log('🌐 Starting gentle network monitoring...');
+    console.log('🌐 Starting network monitoring...');
     this.isMonitoring = true;
 
-    // Check server connectivity every 30 seconds (increased from 15)
+    // Check server every 30 seconds
     this.checkInterval = setInterval(() => {
       if (!this.isReconnecting) {
         this.checkServerConnectivity();
       }
     }, 30000);
 
-    // Initial check after a delay
+    // Initial check
     setTimeout(() => {
       this.checkServerConnectivity();
     }, 2000);
   }
 
-  // Stop monitoring
   stopMonitoring() {
     if (this.checkInterval) {
       clearInterval(this.checkInterval);
       this.checkInterval = null;
     }
-    
     this.isMonitoring = false;
     this.isReconnecting = false;
     console.log('🛑 Network monitoring stopped');
   }
 
-  // Gentler server connectivity check with real network validation
   async checkServerConnectivity() {
     if (this.isReconnecting) return;
 
     try {
-      // First check if we have any network connectivity at all
-      const networkTest = await this.testNetworkConnectivity();
-      if (!networkTest) {
+      // Check network first
+      const hasNetwork = await this.testNetworkConnectivity();
+      if (!hasNetwork) {
         if (this.lastServerCheck !== false) {
-          console.log('📡 No network connectivity detected');
+          console.log('📡 No network connectivity');
           this.lastServerCheck = false;
           this.consecutiveFailures++;
         }
         return;
       }
 
-      // Try current server with shorter timeout
+      // Get current server URL
+      const serverUrl = await getBaseUrl();
+      
+      // Test connection
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 3000);
       
-      const response = await fetch('http://localhost:3000/api/queue', {
+      const response = await fetch(`${serverUrl}/api/queue`, {
         method: 'HEAD',
         signal: controller.signal,
       });
@@ -72,35 +71,31 @@ class SimpleNetworkMonitor {
       clearTimeout(timeoutId);
       
       if (response.ok) {
-        // Server is reachable
         if (this.consecutiveFailures > 0) {
           console.log('✅ Server connectivity restored');
-          this.notifyReconnection(true, 'http://localhost:3000');
+          this.notifyReconnection(true, serverUrl);
         }
         this.lastServerCheck = true;
         this.reconnectAttempts = 0;
         this.consecutiveFailures = 0;
       } else {
-        throw new Error('Server responded with error');
+        throw new Error('Server error');
       }
       
     } catch (error) {
       this.consecutiveFailures++;
       
-      // Only trigger rediscovery after multiple failures to avoid false alarms
       if (this.consecutiveFailures >= 2 && this.lastServerCheck !== false) {
-        console.log(`📡 Server connectivity issues detected (${this.consecutiveFailures} failures)`);
+        console.log(`📡 Server issues detected (${this.consecutiveFailures} failures)`);
         this.lastServerCheck = false;
         
-        // Check if it's a network issue or server issue
         const hasNetwork = await this.testNetworkConnectivity();
         if (!hasNetwork) {
-          console.log('❌ No network connectivity - not attempting rediscovery');
+          console.log('❌ No network - not rediscovering');
           this.notifyReconnection(false, null);
           return;
         }
         
-        // Don't immediately rediscover, wait a bit
         setTimeout(() => {
           if (this.consecutiveFailures >= 3) {
             this.rediscoverServer();
@@ -110,10 +105,8 @@ class SimpleNetworkMonitor {
     }
   }
 
-  // Test basic network connectivity
   async testNetworkConnectivity() {
     try {
-      // Try to reach a reliable external service
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 2000);
       
@@ -125,67 +118,53 @@ class SimpleNetworkMonitor {
       clearTimeout(timeoutId);
       return response.ok;
     } catch (error) {
-      console.log('🌐 Network connectivity test failed:', error.message);
       return false;
     }
   }
 
-  // More conservative rediscovery
   async rediscoverServer() {
     if (this.isReconnecting) {
-      console.log('🔄 Rediscovery already in progress, skipping...');
+      console.log('🔄 Already rediscovering...');
       return;
     }
     
     this.isReconnecting = true;
     
     try {
-      console.log('🔍 Attempting server rediscovery...');
-      const newUrl = await refreshServerConnection();
+      console.log('🔍 Rediscovering server...');
+      const newUrl = await rediscoverServer();
       console.log('✅ Server rediscovered:', newUrl);
       
-      // Test the discovered server immediately
-      try {
-        const testResponse = await fetch(`${newUrl}/api/queue`, {
-          method: 'HEAD',
-          timeout: 3000
-        });
-        
-        if (testResponse.ok) {
-          console.log('✅ Rediscovered server test passed');
-          this.reconnectAttempts = 0;
-          this.consecutiveFailures = 0;
-          this.lastServerCheck = true;
-          this.isReconnecting = false;
-          
-          // Notify app about successful reconnection
-          this.notifyReconnection(true, newUrl);
-          return newUrl;
-        } else {
-          throw new Error('Rediscovered server test failed');
-        }
-      } catch (testError) {
-        console.log('⚠️ Rediscovered server test failed:', testError.message);
-        // Still return the URL, but don't mark as fully successful
+      // Test it
+      const testResponse = await fetch(`${newUrl}/api/queue`, {
+        method: 'HEAD',
+        timeout: 3000
+      });
+      
+      if (testResponse.ok) {
+        console.log('✅ Rediscovered server works');
+        this.reconnectAttempts = 0;
+        this.consecutiveFailures = 0;
+        this.lastServerCheck = true;
         this.isReconnecting = false;
+        this.notifyReconnection(true, newUrl);
         return newUrl;
       }
       
     } catch (error) {
-      console.error('❌ Server rediscovery failed:', error.message);
+      console.error('❌ Rediscovery failed:', error.message);
       this.reconnectAttempts++;
       
-      // More conservative retry with longer delays
       if (this.reconnectAttempts < this.maxReconnectAttempts) {
-        const delay = Math.pow(3, this.reconnectAttempts) * 2000; // 6s, 18s
-        console.log(`🔄 Will retry rediscovery in ${delay/1000}s... (attempt ${this.reconnectAttempts}/${this.maxReconnectAttempts})`);
+        const delay = Math.pow(3, this.reconnectAttempts) * 2000;
+        console.log(`🔄 Retry in ${delay/1000}s...`);
         
         setTimeout(() => {
           this.isReconnecting = false;
           this.rediscoverServer();
         }, delay);
       } else {
-        console.error('❌ Max reconnection attempts reached, stopping auto-retry');
+        console.error('❌ Max attempts reached');
         this.isReconnecting = false;
         this.notifyReconnection(false, null);
       }
@@ -194,36 +173,31 @@ class SimpleNetworkMonitor {
     }
   }
 
-  // Notify app components about reconnection status
   notifyReconnection(success, serverUrl) {
     if (global.networkReconnectionCallback) {
       global.networkReconnectionCallback(success, serverUrl);
     }
   }
 
-  // Manual server check with network validation
   async checkServerConnection() {
-    console.log('🧪 Manual server connection check...');
+    console.log('🧪 Manual connection check...');
     
-    // First check network connectivity
     const hasNetwork = await this.testNetworkConnectivity();
     if (!hasNetwork) {
-      console.log('❌ No network connectivity for manual check');
+      console.log('❌ No network');
       throw new Error('No internet connection');
     }
     
-    this.consecutiveFailures = 0; // Reset failure count for manual checks
-    this.reconnectAttempts = 0; // Reset retry count for manual checks
+    this.consecutiveFailures = 0;
+    this.reconnectAttempts = 0;
     return await this.rediscoverServer();
   }
 
-  // Force immediate server check
   async forceCheck() {
     this.consecutiveFailures = 0;
     await this.checkServerConnectivity();
   }
 
-  // Reset monitoring state
   reset() {
     this.consecutiveFailures = 0;
     this.reconnectAttempts = 0;
@@ -232,5 +206,4 @@ class SimpleNetworkMonitor {
   }
 }
 
-// Export singleton instance
 export default new SimpleNetworkMonitor();
