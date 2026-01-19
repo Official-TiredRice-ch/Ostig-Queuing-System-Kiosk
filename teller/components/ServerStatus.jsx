@@ -1,9 +1,11 @@
-import React from 'react';
-import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
+import React, { useState } from 'react';
+import { View, Text, TouchableOpacity, StyleSheet, Modal } from 'react-native';
 import { useServerConnection } from '../hooks/useServerConnection';
+import ManualServerInput from './ManualServerInput';
 
 const ServerStatus = () => {
   const { serverStatus, serverUrl, error, reconnect, isConnected, isConnecting } = useServerConnection();
+  const [showManualInput, setShowManualInput] = useState(false);
 
   const getStatusColor = () => {
     switch (serverStatus) {
@@ -18,7 +20,7 @@ const ServerStatus = () => {
   const getStatusText = () => {
     switch (serverStatus) {
       case 'connected': return 'Connected';
-      case 'connecting': return 'Connecting...';
+      case 'connecting': return 'Discovering...';
       case 'reconnecting': return 'Reconnecting...';
       case 'disconnected': return 'Disconnected';
       default: return 'Unknown';
@@ -26,13 +28,18 @@ const ServerStatus = () => {
   };
 
   const getStatusMessage = () => {
-    if (isConnected) {
-      return 'Server is running smoothly';
+    if (isConnected && serverUrl) {
+      return `Connected to ${serverUrl}`;
     } else if (isConnecting) {
-      return 'Checking server connection...';
+      return 'Scanning network for server...';
     } else {
-      return error || 'Connection lost - will retry automatically';
+      return error || 'Cannot find server on network';
     }
+  };
+
+  const handleManualSuccess = () => {
+    setShowManualInput(false);
+    reconnect();
   };
 
   return (
@@ -41,11 +48,39 @@ const ServerStatus = () => {
         <View style={[styles.statusDot, { backgroundColor: getStatusColor() }]} />
         <Text style={styles.statusText}>{getStatusText()}</Text>
         {!isConnected && !isConnecting && (
-          <TouchableOpacity style={styles.reconnectButton} onPress={reconnect}>
-            <Text style={styles.reconnectText}>Retry</Text>
-          </TouchableOpacity>
+          <>
+            <TouchableOpacity style={styles.reconnectButton} onPress={reconnect}>
+              <Text style={styles.reconnectText}>Retry</Text>
+            </TouchableOpacity>
+            <TouchableOpacity 
+              style={[styles.reconnectButton, styles.manualButton]} 
+              onPress={() => setShowManualInput(true)}
+            >
+              <Text style={styles.reconnectText}>Manual</Text>
+            </TouchableOpacity>
+          </>
         )}
       </View>
+      <Text style={styles.messageText}>{getStatusMessage()}</Text>
+
+      <Modal
+        visible={showManualInput}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setShowManualInput(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <ManualServerInput onSuccess={handleManualSuccess} />
+            <TouchableOpacity 
+              style={styles.closeButton}
+              onPress={() => setShowManualInput(false)}
+            >
+              <Text style={styles.closeButtonText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -75,13 +110,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     flex: 1,
     color: '#ffffffff',
-    textAlign: 'center',
   },
   reconnectButton: {
     backgroundColor: '#007bff',
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: 4,
+    marginLeft: 8,
+  },
+  manualButton: {
+    backgroundColor: '#6c757d',
   },
   reconnectText: {
     color: 'white',
@@ -89,14 +127,33 @@ const styles = StyleSheet.create({
     fontWeight: '600',
   },
   messageText: {
-    fontSize: 13,
-    color: '#666',
-    marginBottom: 4,
+    fontSize: 12,
+    color: '#ccc',
+    marginTop: 4,
   },
-  urlText: {
-    fontSize: 11,
-    color: '#888',
-    fontFamily: 'monospace',
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    width: '90%',
+    backgroundColor: 'white',
+    borderRadius: 12,
+    padding: 20,
+  },
+  closeButton: {
+    marginTop: 12,
+    padding: 12,
+    backgroundColor: '#6c757d',
+    borderRadius: 8,
+    alignItems: 'center',
+  },
+  closeButtonText: {
+    color: 'white',
+    fontSize: 16,
+    fontWeight: '600',
   },
 });
 
