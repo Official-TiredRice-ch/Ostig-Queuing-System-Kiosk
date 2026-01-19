@@ -11,9 +11,7 @@ import {
 } from 'react-native';
 import { useEffect, useRef, useState } from 'react';
 import { router } from 'expo-router';
-import ServerStatus from '../components/ServerStatus';
-import ManualServerInput from '../components/ManualServerInput';
-import ConnectionDebug from '../components/ConnectionDebug'; 
+import ServerStatus from '../components/ServerStatus'; 
 
 const { width, height } = Dimensions.get('window');
 
@@ -119,12 +117,6 @@ export default function App() {
         
         {/* Server Status */}
         <ServerStatus />
-        
-        {/* Manual Server Input */}
-        <ManualServerInput />
-        
-        {/* Debug Component */}
-        <ConnectionDebug />
 
 
         <View style={styles.buttons}>
