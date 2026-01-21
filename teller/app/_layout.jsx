@@ -10,7 +10,7 @@ export default function Layout() {
         
         
         // Optimized for mobile performance
-        animationDuration: 200,
+       //   animationDuration: 200,
 
         // Keep screens in memory for faster navigation
         detachPreviousScreen: false,
