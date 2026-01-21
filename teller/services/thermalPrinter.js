@@ -192,97 +192,154 @@ class ThermalPrinterService {
     return commands;
   }
 
-  // Print ticket
+  // Print ticket with chunked data (better for thermal printers)
   async printTicket(ticketNumber, serviceType, dateTime) {
     try {
-      console.log('🖨️ Starting print...');
-      console.log('Ticket:', ticketNumber);
+      console.log('========================================');
+      console.log('🖨️ PRINT TICKET DEBUG START');
+      console.log('========================================');
+      console.log('Ticket Number:', ticketNumber);
+      console.log('Service Type:', serviceType);
+      console.log('Date/Time:', dateTime);
+      console.log('Current connection status:', this._isConnected);
 
       // Connect if not connected
       if (!this._isConnected) {
-        console.log('🔄 Connecting...');
+        console.log('🔄 Not connected, attempting connection...');
         await this.autoConnect();
+        console.log('✅ Connection established');
+      } else {
+        console.log('✅ Already connected');
       }
 
       // Generate ESC/POS commands
+      console.log('📝 Generating ESC/POS commands...');
       const commands = this.getESCPOSCommands(ticketNumber, serviceType, dateTime);
+      console.log('Command string length:', commands.length);
+      console.log('First 50 chars:', commands.substring(0, 50));
       
-      // Convert string to byte array
-      const bytes = [];
-      for (let i = 0; i < commands.length; i++) {
-        bytes.push(commands.charCodeAt(i));
-      }
-      
-      // Convert to base64
-      const base64Data = btoa(String.fromCharCode.apply(null, bytes));
-
       // Get services and characteristics
+      console.log('� Getting device services...');
       const services = await this.device.services();
       
       if (!services || services.length === 0) {
+        console.error('❌ No services found!');
         throw new Error('No services found on device');
       }
 
-      console.log(`Found ${services.length} services`);
+      console.log(`✅ Found ${services.length} services`);
+      services.forEach((service, index) => {
+        console.log(`  Service ${index + 1}: ${service.uuid}`);
+      });
 
       // Try to find a writable characteristic
       let printed = false;
+      let attemptCount = 0;
+      const CHUNK_SIZE = 20; // Send 20 bytes at a time (safer for BLE)
       
-      for (const service of services) {
+      for (let i = 0; i < services.length; i++) {
+        const service = services[i];
+        console.log(`\n📋 Checking service ${i + 1}/${services.length}: ${service.uuid}`);
+        
         try {
           const characteristics = await service.characteristics();
           
           if (!characteristics || characteristics.length === 0) {
+            console.log('  ⚠️ No characteristics in this service');
             continue;
           }
 
-          for (const char of characteristics) {
+          console.log(`  Found ${characteristics.length} characteristics`);
+          
+          for (let j = 0; j < characteristics.length; j++) {
+            const char = characteristics[j];
+            console.log(`\n  � Characteristic ${j + 1}/${characteristics.length}:`);
+            console.log(`     UUID: ${char.uuid}`);
+            console.log(`     Writable with response: ${char.isWritableWithResponse}`);
+            console.log(`     Writable without response: ${char.isWritableWithoutResponse}`);
+            
             // Check if characteristic is writable
             if (char.isWritableWithResponse || char.isWritableWithoutResponse) {
-              console.log(`Writing to characteristic: ${char.uuid}`);
+              attemptCount++;
+              console.log(`\n  🖨️ ATTEMPT ${attemptCount}: Writing to ${char.uuid}`);
               
               try {
-                if (char.isWritableWithResponse) {
-                  await char.writeWithResponse(base64Data);
-                } else {
-                  await char.writeWithoutResponse(base64Data);
+                // Convert to bytes
+                const bytes = [];
+                for (let k = 0; k < commands.length; k++) {
+                  bytes.push(commands.charCodeAt(k));
+                }
+                console.log(`     Total bytes to send: ${bytes.length}`);
+                
+                // Send in chunks
+                const numChunks = Math.ceil(bytes.length / CHUNK_SIZE);
+                console.log(`     Sending in ${numChunks} chunks of ${CHUNK_SIZE} bytes`);
+                
+                for (let chunkIndex = 0; chunkIndex < numChunks; chunkIndex++) {
+                  const start = chunkIndex * CHUNK_SIZE;
+                  const end = Math.min(start + CHUNK_SIZE, bytes.length);
+                  const chunk = bytes.slice(start, end);
+                  
+                  // Convert chunk to base64
+                  const base64Chunk = btoa(String.fromCharCode.apply(null, chunk));
+                  
+                  console.log(`     Chunk ${chunkIndex + 1}/${numChunks}: ${chunk.length} bytes`);
+                  
+                  if (char.isWritableWithResponse) {
+                    await char.writeWithResponse(base64Chunk);
+                  } else {
+                    await char.writeWithoutResponse(base64Chunk);
+                  }
+                  
+                  // Small delay between chunks
+                  await new Promise(resolve => setTimeout(resolve, 50));
                 }
                 
-                console.log('✅ Print successful!');
+                console.log('     ✅ All chunks sent successfully!');
+                console.log('========================================');
+                console.log('🎉 PRINT COMPLETED SUCCESSFULLY');
+                console.log('========================================');
                 printed = true;
                 return true;
               } catch (writeError) {
-                console.log(`Failed to write to ${char.uuid}:`, writeError.message);
+                console.error(`     ❌ Write failed: ${writeError.message}`);
+                console.error(`     Error code: ${writeError.errorCode || 'N/A'}`);
+                console.error(`     Error name: ${writeError.name || 'N/A'}`);
                 // Continue to try next characteristic
               }
+            } else {
+              console.log('     ⏭️ Skipping (not writable)');
             }
           }
         } catch (charError) {
-          console.log('Error getting characteristics:', charError.message);
+          console.error(`  ❌ Error getting characteristics: ${charError.message}`);
           // Continue to next service
         }
       }
 
+      console.log('\n========================================');
       if (!printed) {
-        throw new Error('No writable characteristic found. Make sure printer is in pairing mode.');
+        console.error('❌ PRINT FAILED - No successful write');
+        console.error(`Tried ${attemptCount} writable characteristics`);
+        console.error('========================================');
+        throw new Error(`Failed to print. Tried ${attemptCount} characteristics but none worked. Check console logs for details.`);
       }
 
       return true;
 
     } catch (error) {
-      console.error('❌ Print failed:', error);
+      console.error('\n========================================');
+      console.error('❌ PRINT ERROR');
+      console.error('========================================');
+      console.error('Error message:', error.message);
+      console.error('Error name:', error.name);
+      console.error('Error stack:', error.stack);
+      console.error('========================================');
+      
       this._isConnected = false;
       
-      let errorMsg = 'Print failed. ';
-      if (error.message && error.message.includes('characteristic')) {
-        errorMsg += 'Could not communicate with printer. Try:\n1. Turn printer off and on\n2. Unpair and pair again\n3. Make sure printer is ready';
-      } else if (error.message && error.message.includes('services')) {
-        errorMsg += 'Could not find printer services. Make sure printer is on and connected.';
-      } else {
-        errorMsg += error.message;
-      }
-      
-      throw new Error(errorMsg);
+      // Return detailed error
+      throw new Error(`Print failed: ${error.message}\n\nCheck console logs for details. Make sure:\n1. Printer is ON\n2. Printer has paper\n3. Printer is ready (not in error state)`);
     }
   }
 
