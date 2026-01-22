@@ -11,6 +11,7 @@ class ThermalPrinterService {
     this._isConnected = false;
     this.device = null;
     this.manager = new BleManager();
+    this._isPrinting = false; // Prevent concurrent prints
   }
 
   // Request Bluetooth permissions
@@ -194,6 +195,14 @@ class ThermalPrinterService {
 
   // Print ticket with chunked data (better for thermal printers)
   async printTicket(ticketNumber, serviceType, dateTime) {
+    // Prevent concurrent printing
+    if (this._isPrinting) {
+      console.log('⚠️ Already printing, skipping duplicate request');
+      return false;
+    }
+
+    this._isPrinting = true;
+
     try {
       console.log('========================================');
       console.log('🖨️ PRINT TICKET DEBUG START');
@@ -235,9 +244,9 @@ class ThermalPrinterService {
       // Try to find a writable characteristic
       let printed = false;
       let attemptCount = 0;
-      const CHUNK_SIZE = 20; // Send 20 bytes at a time (safer for BLE)
+      const CHUNK_SIZE = 10; // Send 20 bytes at a time (safer for BLE)
       
-      for (let i = 0; i < services.length; i++) {
+      for (let i = 0; i < services.length && !printed; i++) {
         const service = services[i];
         console.log(`\n📋 Checking service ${i + 1}/${services.length}: ${service.uuid}`);
         
@@ -251,7 +260,7 @@ class ThermalPrinterService {
 
           console.log(`  Found ${characteristics.length} characteristics`);
           
-          for (let j = 0; j < characteristics.length; j++) {
+          for (let j = 0; j < characteristics.length && !printed; j++) {
             const char = characteristics[j];
             console.log(`\n  � Characteristic ${j + 1}/${characteristics.length}:`);
             console.log(`     UUID: ${char.uuid}`);
@@ -291,8 +300,8 @@ class ThermalPrinterService {
                     await char.writeWithoutResponse(base64Chunk);
                   }
                   
-                  // Small delay between chunks
-                  await new Promise(resolve => setTimeout(resolve, 50));
+                  // Small delay between chunks to prevent buffer overflow
+                  await new Promise(resolve => setTimeout(resolve, 100));
                 }
                 
                 console.log('     ✅ All chunks sent successfully!');
@@ -300,7 +309,7 @@ class ThermalPrinterService {
                 console.log('🎉 PRINT COMPLETED SUCCESSFULLY');
                 console.log('========================================');
                 printed = true;
-                return true;
+                break;
               } catch (writeError) {
                 console.error(`     ❌ Write failed: ${writeError.message}`);
                 console.error(`     Error code: ${writeError.errorCode || 'N/A'}`);
@@ -322,9 +331,11 @@ class ThermalPrinterService {
         console.error('❌ PRINT FAILED - No successful write');
         console.error(`Tried ${attemptCount} writable characteristics`);
         console.error('========================================');
+        this._isPrinting = false;
         throw new Error(`Failed to print. Tried ${attemptCount} characteristics but none worked. Check console logs for details.`);
       }
 
+      this._isPrinting = false;
       return true;
 
     } catch (error) {
@@ -337,6 +348,7 @@ class ThermalPrinterService {
       console.error('========================================');
       
       this._isConnected = false;
+      this._isPrinting = false;
       
       // Return detailed error
       throw new Error(`Print failed: ${error.message}\n\nCheck console logs for details. Make sure:\n1. Printer is ON\n2. Printer has paper\n3. Printer is ready (not in error state)`);
