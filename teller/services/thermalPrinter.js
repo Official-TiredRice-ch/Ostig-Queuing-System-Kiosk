@@ -244,7 +244,7 @@ class ThermalPrinterService {
       // Try to find a writable characteristic
       let printed = false;
       let attemptCount = 0;
-      const CHUNK_SIZE = 10; // Send 20 bytes at a time (safer for BLE)
+      const CHUNK_SIZE = 20; // Send 20 bytes at a time (safer for BLE)
       
       for (let i = 0; i < services.length && !printed; i++) {
         const service = services[i];
