@@ -1,3 +1,4 @@
+
 // Bluetooth Thermal Printer Service
 // Using react-native-ble-plx (Expo-compatible with config plugin)
 
@@ -11,7 +12,6 @@ class ThermalPrinterService {
     this._isConnected = false;
     this.device = null;
     this.manager = new BleManager();
-    this._isPrinting = false; // Prevent concurrent prints
   }
 
   // Request Bluetooth permissions
@@ -138,222 +138,130 @@ class ThermalPrinterService {
   }
 
   // ESC/POS command helpers
-  getESCPOSCommands(ticketNumber, serviceType, dateTime) {
-    const ESC = '\x1B';
-    const GS = '\x1D';
-    
-    let commands = '';
-    
-    // Initialize printer
-    commands += ESC + '@';
-    
-    // Center align
-    commands += ESC + 'a' + '\x01';
-    
-    // Line feed
-    commands += '\n';
-    
-    // Header
-    commands += '================================\n';
-    
-    // Title (double size)
-    commands += GS + '!' + '\x11'; // Double width and height
-    commands += 'QUEUE TICKET\n';
-    commands += GS + '!' + '\x00'; // Normal size
-    
-    commands += '================================\n';
-    commands += '\n';
-    
-    // Service type
-    commands += `Service: ${serviceType}\n`;
-    commands += '\n';
-    
-    // Ticket number (triple size)
-    commands += GS + '!' + '\x22'; // Triple width and height
-    commands += `${ticketNumber}\n`;
-    commands += GS + '!' + '\x00'; // Normal size
-    
-    commands += '\n';
-    
-    // Date/time
-    commands += `${dateTime}\n`;
-    commands += '\n';
-    
-    // Instructions
-    commands += 'Please wait for your number\n';
-    commands += 'to be called.\n';
-    commands += '\n';
-    commands += 'Thank you!\n';
-    commands += '================================\n';
-    
-    // Feed and cut
-    commands += '\n\n\n';
-    commands += GS + 'V' + '\x00'; // Cut paper
-    
-    return commands;
-  }
+getESCPOSCommands(ticketNumber, serviceType, dateTime) {
+  const ESC = '\x1B';
+  const GS = '\x1D';
+
+  let cmd = '';
+
+  // Initialize
+  cmd += ESC + '@';
+
+  // Center alignment
+  cmd += ESC + 'a' + '\x01';
+
+  // Title
+  cmd += '================================\n';
+  cmd += GS + '!' + '\x11'; // Double size
+  cmd += 'QUEUE TICKET\n';
+  cmd += GS + '!' + '\x00';
+  cmd += '================================\n\n';
+
+  // Service
+  cmd += ESC + 'a' + '\x01'; // Center
+  cmd += `Service: ${serviceType}\n\n`;
+
+  // Ticket number (BIG)
+  cmd += GS + '!' + '\x22'; // Triple size
+  cmd += `${ticketNumber}\n`;
+  cmd += GS + '!' + '\x00';
+  cmd += `${dateTime}\n\n`;
+  cmd += '\n\n\n\n';
+
+  // Date (centered)
+  cmd += ESC + 'a' + '\x01';
+  // Instructions
+  cmd += 'Please wait for your number\n';
+  cmd += 'to be called.\n\n';
+  cmd += 'Thank you!\n';
+
+  // Footer
+  cmd += '================================\n';
+
+  // Feed + cut
+  cmd += '\n\n\n';
+  cmd += GS + 'V' + '\x00';
+
+  return cmd;
+}
+
 
   // Print ticket with chunked data (better for thermal printers)
-  async printTicket(ticketNumber, serviceType, dateTime) {
-    // Prevent concurrent printing
-    if (this._isPrinting) {
-      console.log('⚠️ Already printing, skipping duplicate request');
-      return false;
+async printTicket(ticketNumber, serviceType, dateTime) {
+  try {
+    // 1️⃣ Ensure connected
+    if (!this._isConnected) {
+      await this.autoConnect();
     }
 
-    this._isPrinting = true;
+    // 2️⃣ Generate ESC/POS commands
+    const commands = this.getESCPOSCommands(
+      ticketNumber,
+      serviceType,
+      dateTime
+    );
 
-    try {
-      console.log('========================================');
-      console.log('🖨️ PRINT TICKET DEBUG START');
-      console.log('========================================');
-      console.log('Ticket Number:', ticketNumber);
-      console.log('Service Type:', serviceType);
-      console.log('Date/Time:', dateTime);
-      console.log('Current connection status:', this._isConnected);
+    // 3️⃣ Get services
+    const services = await this.device.services();
 
-      // Connect if not connected
-      if (!this._isConnected) {
-        console.log('🔄 Not connected, attempting connection...');
-        await this.autoConnect();
-        console.log('✅ Connection established');
-      } else {
-        console.log('✅ Already connected');
-      }
+    let written = false;
 
-      // Generate ESC/POS commands
-      console.log('📝 Generating ESC/POS commands...');
-      const commands = this.getESCPOSCommands(ticketNumber, serviceType, dateTime);
-      console.log('Command string length:', commands.length);
-      console.log('First 50 chars:', commands.substring(0, 50));
-      
-      // Get services and characteristics
-      console.log('� Getting device services...');
-      const services = await this.device.services();
-      
-      if (!services || services.length === 0) {
-        console.error('❌ No services found!');
-        throw new Error('No services found on device');
-      }
+    for (const service of services) {
+      const characteristics = await service.characteristics();
 
-      console.log(`✅ Found ${services.length} services`);
-      services.forEach((service, index) => {
-        console.log(`  Service ${index + 1}: ${service.uuid}`);
-      });
+      for (const char of characteristics) {
+        if (
+          char.isWritableWithResponse ||
+          char.isWritableWithoutResponse
+        ) {
+          console.log('🖨️ Using characteristic:', char.uuid);
 
-      // Try to find a writable characteristic
-      let printed = false;
-      let attemptCount = 0;
-      const CHUNK_SIZE = 20; // Send 20 bytes at a time (safer for BLE)
-      
-      for (let i = 0; i < services.length && !printed; i++) {
-        const service = services[i];
-        console.log(`\n📋 Checking service ${i + 1}/${services.length}: ${service.uuid}`);
-        
-        try {
-          const characteristics = await service.characteristics();
-          
-          if (!characteristics || characteristics.length === 0) {
-            console.log('  ⚠️ No characteristics in this service');
-            continue;
+          // Convert string → bytes
+          const bytes = [];
+          for (let i = 0; i < commands.length; i++) {
+            bytes.push(commands.charCodeAt(i));
           }
 
-          console.log(`  Found ${characteristics.length} characteristics`);
-          
-          for (let j = 0; j < characteristics.length && !printed; j++) {
-            const char = characteristics[j];
-            console.log(`\n  � Characteristic ${j + 1}/${characteristics.length}:`);
-            console.log(`     UUID: ${char.uuid}`);
-            console.log(`     Writable with response: ${char.isWritableWithResponse}`);
-            console.log(`     Writable without response: ${char.isWritableWithoutResponse}`);
-            
-            // Check if characteristic is writable
-            if (char.isWritableWithResponse || char.isWritableWithoutResponse) {
-              attemptCount++;
-              console.log(`\n  🖨️ ATTEMPT ${attemptCount}: Writing to ${char.uuid}`);
-              
-              try {
-                // Convert to bytes
-                const bytes = [];
-                for (let k = 0; k < commands.length; k++) {
-                  bytes.push(commands.charCodeAt(k));
-                }
-                console.log(`     Total bytes to send: ${bytes.length}`);
-                
-                // Send in chunks
-                const numChunks = Math.ceil(bytes.length / CHUNK_SIZE);
-                console.log(`     Sending in ${numChunks} chunks of ${CHUNK_SIZE} bytes`);
-                
-                for (let chunkIndex = 0; chunkIndex < numChunks; chunkIndex++) {
-                  const start = chunkIndex * CHUNK_SIZE;
-                  const end = Math.min(start + CHUNK_SIZE, bytes.length);
-                  const chunk = bytes.slice(start, end);
-                  
-                  // Convert chunk to base64
-                  const base64Chunk = btoa(String.fromCharCode.apply(null, chunk));
-                  
-                  console.log(`     Chunk ${chunkIndex + 1}/${numChunks}: ${chunk.length} bytes`);
-                  
-                  if (char.isWritableWithResponse) {
-                    await char.writeWithResponse(base64Chunk);
-                  } else {
-                    await char.writeWithoutResponse(base64Chunk);
-                  }
-                  
-                  // Small delay between chunks to prevent buffer overflow
-                  await new Promise(resolve => setTimeout(resolve, 100));
-                }
-                
-                console.log('     ✅ All chunks sent successfully!');
-                console.log('========================================');
-                console.log('🎉 PRINT COMPLETED SUCCESSFULLY');
-                console.log('========================================');
-                printed = true;
-                break;
-              } catch (writeError) {
-                console.error(`     ❌ Write failed: ${writeError.message}`);
-                console.error(`     Error code: ${writeError.errorCode || 'N/A'}`);
-                console.error(`     Error name: ${writeError.name || 'N/A'}`);
-                // Continue to try next characteristic
-              }
+          const CHUNK_SIZE = 20;
+
+          // Send chunks
+          for (let i = 0; i < bytes.length; i += CHUNK_SIZE) {
+            const chunk = bytes.slice(i, i + CHUNK_SIZE);
+            const base64Chunk = btoa(
+              String.fromCharCode(...chunk)
+            );
+
+            if (char.isWritableWithResponse) {
+              await char.writeWithResponse(base64Chunk);
             } else {
-              console.log('     ⏭️ Skipping (not writable)');
+              await char.writeWithoutResponse(base64Chunk);
             }
+
+            await new Promise(r => setTimeout(r, 50));
           }
-        } catch (charError) {
-          console.error(`  ❌ Error getting characteristics: ${charError.message}`);
-          // Continue to next service
+
+          written = true;
+          break; // ⛔ STOP AFTER FIRST SUCCESS
         }
       }
 
-      console.log('\n========================================');
-      if (!printed) {
-        console.error('❌ PRINT FAILED - No successful write');
-        console.error(`Tried ${attemptCount} writable characteristics`);
-        console.error('========================================');
-        this._isPrinting = false;
-        throw new Error(`Failed to print. Tried ${attemptCount} characteristics but none worked. Check console logs for details.`);
-      }
-
-      this._isPrinting = false;
-      return true;
-
-    } catch (error) {
-      console.error('\n========================================');
-      console.error('❌ PRINT ERROR');
-      console.error('========================================');
-      console.error('Error message:', error.message);
-      console.error('Error name:', error.name);
-      console.error('Error stack:', error.stack);
-      console.error('========================================');
-      
-      this._isConnected = false;
-      this._isPrinting = false;
-      
-      // Return detailed error
-      throw new Error(`Print failed: ${error.message}\n\nCheck console logs for details. Make sure:\n1. Printer is ON\n2. Printer has paper\n3. Printer is ready (not in error state)`);
+      if (written) break;
     }
+
+    if (!written) {
+      throw new Error('No writable characteristic found');
+    }
+
+    console.log('✅ PRINT SUCCESS');
+
+    return true;
+  } catch (error) {
+    console.error('❌ PRINT FAILED:', error);
+    this._isConnected = false;
+    throw error;
   }
+}
+
 
   // Connect with custom address
   async connectWithAddress(address) {

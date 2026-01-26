@@ -37,7 +37,7 @@ console.log('================================');
 console.log('');
 console.log('Service: Verification');
 console.log('');
-console.log('**V-1**  ← Bold & Double Size');
+console.log('**V-1**');
 console.log('');
 console.log('Jan/13/2026 11:33:23 AM');
 console.log('');

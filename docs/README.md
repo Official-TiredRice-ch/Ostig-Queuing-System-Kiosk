@@ -1,78 +1,102 @@
-# 📚 Documentation Index
+# 📚 Documentation
 
-All guides and documentation for the Teller Queue Management System.
-
----
-
-## 🚀 Getting Started
-
-Start here if you're new:
-
-1. **[AUTO_IP_SETUP.md](AUTO_IP_SETUP.md)** - How automatic IP discovery works
-2. **[BUILD_FOR_IMIN.md](BUILD_FOR_IMIN.md)** - Build app for imin printer
-3. **[WHY_NO_PRINT.md](WHY_NO_PRINT.md)** - Why printing doesn't work in Expo Go
+Welcome to the Teller Queue Management System documentation.
 
 ---
 
-## 🖨️ Printer Setup Guides
+## 🚀 Quick Start
 
-Choose your printer type:
+### New to the project?
+1. Read [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md) - How to build the app
+2. Check [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md) - Understand the project layout
 
-### Imin Devices
-- **[IMIN_PRINTER_GUIDE.md](IMIN_PRINTER_GUIDE.md)** - Complete imin printer setup
+### Setting up printing?
+1. [PRINTING_SETUP.md](PRINTING_SETUP.md) - Complete printing setup guide
+2. [THERMAL_PRINTER_GUIDE.md](THERMAL_PRINTER_GUIDE.md) - Thermal printer configuration
+3. [POS58D9168_SETUP_GUIDE.md](POS58D9168_SETUP_GUIDE.md) - Specific printer model guide
 
-### Bluetooth Printers
-- **[POS58D9168_SETUP_GUIDE.md](POS58D9168_SETUP_GUIDE.md)** - POS58D9168 specific setup
+---
+
+## 📖 Documentation Index
+
+### Setup & Configuration
+- **[BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md)** - How to build the app correctly
+- **[BUILD_FOR_IMIN.md](BUILD_FOR_IMIN.md)** - Build for imin devices
+- **[AUTO_IP_SETUP.md](AUTO_IP_SETUP.md)** - Automatic IP discovery setup
+- **[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)** - Project organization
+
+### Printer Guides
+- **[PRINTING_SETUP.md](PRINTING_SETUP.md)** - Complete printing setup
 - **[THERMAL_PRINTER_GUIDE.md](THERMAL_PRINTER_GUIDE.md)** - General thermal printer guide
-- **[UNIVERSAL_PRINTER_GUIDE.md](UNIVERSAL_PRINTER_GUIDE.md)** - Works with any Bluetooth printer
+- **[UNIVERSAL_PRINTER_GUIDE.md](UNIVERSAL_PRINTER_GUIDE.md)** - Universal Bluetooth printer guide
+- **[POS58D9168_SETUP_GUIDE.md](POS58D9168_SETUP_GUIDE.md)** - POS58D9168 specific setup
+- **[IMIN_PRINTER_GUIDE.md](IMIN_PRINTER_GUIDE.md)** - imin device printer setup
+- **[MANUAL_PRINTING_GUIDE.md](MANUAL_PRINTING_GUIDE.md)** - Manual printing via Bluetooth Terminal
 
-### Manual Printing
-- **[MANUAL_PRINTING_GUIDE.md](MANUAL_PRINTING_GUIDE.md)** - Print using Bluetooth Terminal app
-
----
-
-## 🔧 Troubleshooting
-
-Having issues? Check these:
-
-- **[PRINTER_FIX_SUMMARY.md](PRINTER_FIX_SUMMARY.md)** - Common printer issues and fixes
-- **[PRINTER_REAL_FIX.md](PRINTER_REAL_FIX.md)** - Force real printing mode
-- **[FINAL_PRINT_SOLUTION.md](FINAL_PRINT_SOLUTION.md)** - Complete printing solution
-- **[SIMPLE_PRINT_TEST.md](SIMPLE_PRINT_TEST.md)** - Simple printing test
+### Reference
+- **[ARCHIVE_OLD_FIXES.md](ARCHIVE_OLD_FIXES.md)** - Historical fix attempts (archived)
 
 ---
 
-## 📖 Quick Reference
+## 🎯 Common Tasks
 
-### For Imin Users
-1. Read: [WHY_NO_PRINT.md](WHY_NO_PRINT.md)
-2. Follow: [BUILD_FOR_IMIN.md](BUILD_FOR_IMIN.md)
-3. Setup: [IMIN_PRINTER_GUIDE.md](IMIN_PRINTER_GUIDE.md)
+### I want to build the app
+→ [BUILD_INSTRUCTIONS.md](BUILD_INSTRUCTIONS.md)
 
-### For Bluetooth Printer Users
-1. Read: [UNIVERSAL_PRINTER_GUIDE.md](UNIVERSAL_PRINTER_GUIDE.md)
-2. Setup: [THERMAL_PRINTER_GUIDE.md](THERMAL_PRINTER_GUIDE.md)
-3. Troubleshoot: [PRINTER_FIX_SUMMARY.md](PRINTER_FIX_SUMMARY.md)
+### I want to setup printing
+→ [PRINTING_SETUP.md](PRINTING_SETUP.md)
 
-### If Nothing Works
-1. Try: [MANUAL_PRINTING_GUIDE.md](MANUAL_PRINTING_GUIDE.md)
-2. Check: [PRINTER_REAL_FIX.md](PRINTER_REAL_FIX.md)
+### I want to understand the project structure
+→ [PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)
 
----
+### I'm using an imin device
+→ [BUILD_FOR_IMIN.md](BUILD_FOR_IMIN.md) + [IMIN_PRINTER_GUIDE.md](IMIN_PRINTER_GUIDE.md)
 
-## 🎯 Most Important Files
-
-**Must Read:**
-- [WHY_NO_PRINT.md](WHY_NO_PRINT.md) - Explains why Expo Go can't print
-- [BUILD_FOR_IMIN.md](BUILD_FOR_IMIN.md) - How to build for real printing
-
-**For Setup:**
-- [IMIN_PRINTER_GUIDE.md](IMIN_PRINTER_GUIDE.md) - Imin devices
-- [UNIVERSAL_PRINTER_GUIDE.md](UNIVERSAL_PRINTER_GUIDE.md) - Other devices
-
-**For Problems:**
-- [PRINTER_FIX_SUMMARY.md](PRINTER_FIX_SUMMARY.md) - Troubleshooting guide
+### I'm using a Bluetooth thermal printer
+→ [THERMAL_PRINTER_GUIDE.md](THERMAL_PRINTER_GUIDE.md)
 
 ---
 
-**Need help? Start with [WHY_NO_PRINT.md](WHY_NO_PRINT.md)!**
+## 📁 Clean Documentation Structure
+
+```
+docs/
+├── README.md                      ← You are here
+├── BUILD_INSTRUCTIONS.md          ← Build guide
+├── BUILD_FOR_IMIN.md             ← imin build guide
+├── PROJECT_STRUCTURE.md          ← Project layout
+├── AUTO_IP_SETUP.md              ← IP discovery
+├── PRINTING_SETUP.md             ← Main printing guide
+├── THERMAL_PRINTER_GUIDE.md      ← Thermal printer setup
+├── UNIVERSAL_PRINTER_GUIDE.md    ← Universal guide
+├── POS58D9168_SETUP_GUIDE.md     ← Specific model
+├── IMIN_PRINTER_GUIDE.md         ← imin devices
+├── MANUAL_PRINTING_GUIDE.md      ← Manual printing
+└── ARCHIVE_OLD_FIXES.md          ← Historical reference
+```
+
+---
+
+## ✨ What's New
+
+### Latest Updates
+- ✅ Cleaned up redundant documentation files
+- ✅ Consolidated 20+ fix documents into archive
+- ✅ Organized all guides by purpose
+- ✅ Created clear navigation structure
+- ✅ Fixed printer chunk size and timing issues
+
+See [../CHANGELOG.md](../CHANGELOG.md) for detailed changes.
+
+---
+
+## 💡 Tips
+
+1. **Start with the Quick Start section** above
+2. **Use the Common Tasks** section to find what you need
+3. **Check ARCHIVE_OLD_FIXES.md** if you need historical context
+4. **Refer to CHANGELOG.md** for latest changes
+
+---
+
+**Need help? Start with the Quick Start section!** 🚀

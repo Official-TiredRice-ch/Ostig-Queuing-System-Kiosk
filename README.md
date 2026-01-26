@@ -1,192 +1,205 @@
 # 🎫 Teller Queue Management System
 
-A complete queue management system with React Native mobile app and Express.js backend.
+A modern queue management system for banks and service centers, built with React Native (Expo) and Node.js.
 
 ---
 
-## 📁 Clean Project Structure
+## 📋 Overview
 
-```
-OpenSpaceTechnologiesInc/
-├── 📱 teller/              # React Native mobile app (Expo)
-├── 🖥️  backend/            # Express.js API server
-├── 📚 docs/                # All documentation and guides
-├── 🔧 scripts/             # Setup and utility scripts
-├── 🧪 test-scripts/        # Testing and debugging scripts
-└── 📄 README.md            # This file (only file in root!)
-```
-
-**Root directory has only 1 markdown file - this README!** ✨
+This system helps manage customer queues efficiently with:
+- **Mobile Teller App** - Issue queue tickets with thermal printer support
+- **Backend Server** - Manage queue data and ticket numbers
+- **Priority & Regular Queues** - Separate queues for different customer types
+- **Real-time Updates** - Automatic ticket number synchronization
 
 ---
 
 ## 🚀 Quick Start
 
-### 1. Start Backend Server
+### Prerequisites
+- Node.js 16+ installed
+- Android device or emulator (for mobile app)
+- Thermal printer (optional, for ticket printing)
+
+### Installation
+
+1. **Clone the repository**
+```bash
+git clone <your-repo-url>
+cd OpenSpaceTechnologiesInc
+```
+
+2. **Install backend dependencies**
 ```bash
 cd backend
 npm install
+```
+
+3. **Install teller app dependencies**
+```bash
+cd ../teller
+npm install
+```
+
+4. **Start the backend server**
+```bash
+cd ../backend
 npm start
 ```
-Backend runs on: `http://localhost:3000`
 
-### 2. Start Mobile App (Development)
-
-**For Testing (Expo Go):**
+5. **Start the teller app**
 ```bash
-cd teller
-npm install
+cd ../teller
 npx expo start
 ```
 
-**For Imin Printer (Build Required):**
-```bash
-cd teller
-eas build --profile development --platform android
-```
+---
 
-**Important:** Always run EAS commands from the `teller/` directory!
+## 📁 Project Structure
+
+```
+OpenSpaceTechnologiesInc/
+├── backend/              # Node.js backend server
+│   ├── routes/          # API routes
+│   ├── database/        # SQLite database
+│   ├── utils/           # Utility functions
+│   └── server.js        # Main server file
+│
+├── teller/             # React Native mobile app
+│   ├── app/            # App screens (Expo Router)
+│   ├── components/     # Reusable components
+│   ├── services/       # API & printer services
+│   └── utils/          # Utility functions
+│
+├── docs/               # Documentation
+├── scripts/            # Utility scripts
+└── test-scripts/       # Test & debug scripts
+```
 
 ---
 
 ## 📚 Documentation
 
-All guides are organized in the `docs/` folder:
+All documentation is in the `docs/` folder:
 
-- **[docs/README.md](docs/README.md)** - Documentation index
-- **[docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)** - How to build correctly
-- **[docs/QUICK_FIX.md](docs/QUICK_FIX.md)** - Quick solutions
-- **[docs/FIX_APP_CRASH.md](docs/FIX_APP_CRASH.md)** - Fix app crashes
-- **[docs/IMIN_PRINTER_GUIDE.md](docs/IMIN_PRINTER_GUIDE.md)** - Imin printer setup
-- And more...
-
-**Start here:** [docs/README.md](docs/README.md)
+- **[BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)** - How to build the app
+- **[PRINTING_SETUP.md](docs/PRINTING_SETUP.md)** - Printer setup guide
+- **[PROJECT_STRUCTURE.md](docs/PROJECT_STRUCTURE.md)** - Detailed project structure
+- **[docs/README.md](docs/README.md)** - Complete documentation index
 
 ---
 
-## 🔧 Utility Scripts
+## 🖨️ Printer Support
 
-All scripts are in the `scripts/` folder:
+The system supports Bluetooth thermal printers:
+- POS58D9168 (tested)
+- imin devices (with native printing)
+- Most ESC/POS compatible thermal printers
 
-- **start-teller-app.bat** - Start complete system
-- **start-teller-backend.bat** - Start backend only
-- **rebuild-app.bat** - Rebuild app with fixes
-- **clear-queue-data.bat** - Clear queue database
-- And more...
-
-**See all scripts:** [scripts/README.md](scripts/README.md)
+See [PRINTING_SETUP.md](docs/PRINTING_SETUP.md) for setup instructions.
 
 ---
 
-## 🧪 Testing Scripts
+## 🔧 Configuration
 
-All test scripts are in the `test-scripts/` folder:
-
-- **test-api.js** - Test API endpoints
-- **test-printer.js** - Test printer connection
-- **diagnose-printer.js** - Diagnose printer issues
-- And more...
-
-**See all tests:** [test-scripts/README.md](test-scripts/README.md)
-
----
-
-## 🖨️ Printing Setup
-
-### For Imin Devices
-
-1. Navigate to teller folder:
-   ```bash
-   cd teller
-   ```
-
-2. Build development build:
-   ```bash
-   eas build --profile development --platform android
-   ```
-
-3. Install APK on imin device
-
-4. Test printing!
-
-**Full guide:** [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)
-
----
-
-## 🎯 Common Tasks
-
-### Start Development
-```bash
-scripts/start-teller-app.bat
+### Backend Configuration
+Edit `backend/.env`:
+```env
+PORT=3000
+DB_PATH=./database/queue.db
 ```
 
-### Build for Imin
-```bash
-cd teller
-eas build --profile development --platform android
-```
+### Teller App Configuration
+Edit `teller/config/api.js` for server connection settings.
 
-### Clear Queue
-```bash
-scripts/clear-queue-data.bat
-```
+---
 
-### Test Printer
+## 🧪 Testing
+
+Run tests from the `test-scripts/` folder:
 ```bash
+node test-scripts/test-api.js
 node test-scripts/test-printer.js
 ```
 
 ---
 
-## 📖 Project Organization
+## 📦 Building for Production
 
-### Root Directory (Super Clean!)
-- Only README.md and essential config files
-- Everything else organized in folders
-
-### Documentation (docs/)
-- All guides and documentation
-- Indexed in docs/README.md
-
-### Scripts (scripts/)
-- Batch files and utility scripts
-- Indexed in scripts/README.md
-
-### Tests (test-scripts/)
-- All testing and debugging scripts
-- Indexed in test-scripts/README.md
-
----
-
-## 🆘 Need Help?
-
-1. **Check documentation:** [docs/README.md](docs/README.md)
-2. **Quick fixes:** [docs/QUICK_FIX.md](docs/QUICK_FIX.md)
-3. **Build issues:** [docs/BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md)
-4. **Printer issues:** [docs/IMIN_PRINTER_GUIDE.md](docs/IMIN_PRINTER_GUIDE.md)
-
----
-
-## 🎉 Quick Commands
-
-**Start everything:**
-```bash
-scripts/start-teller-app.bat
-```
-
-**Build for imin:**
+### Build Android APK
 ```bash
 cd teller
-eas build --profile development --platform android
+eas build --profile production --platform android
 ```
 
-**Clear queue:**
-```bash
-scripts/clear-queue-data.bat
-```
+See [BUILD_INSTRUCTIONS.md](docs/BUILD_INSTRUCTIONS.md) for detailed build instructions.
 
 ---
 
-**Made with ❤️ by Open Space Technologies Inc.**
+## 🛠️ Tech Stack
 
-**Project is clean and organized!** ✨
+### Backend
+- Node.js
+- Express.js
+- SQLite3
+- CORS
+
+### Mobile App
+- React Native (Expo)
+- Expo Router
+- react-native-ble-plx (Bluetooth)
+- Axios
+
+---
+
+## 📝 Features
+
+### Teller App
+- ✅ Issue queue tickets (Regular & Priority)
+- ✅ Print tickets via Bluetooth thermal printer
+- ✅ Real-time ticket number tracking
+- ✅ Auto-timeout and return to home
+- ✅ Printer status monitoring
+- ✅ Multiple service types (Teller, Loans, Verification, etc.)
+
+### Backend
+- ✅ RESTful API
+- ✅ SQLite database
+- ✅ Automatic ticket numbering
+- ✅ Daily statistics
+- ✅ Queue management
+
+---
+
+## 🤝 Contributing
+
+1. Fork the repository
+2. Create your feature branch (`git checkout -b feature/AmazingFeature`)
+3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
+4. Push to the branch (`git push origin feature/AmazingFeature`)
+5. Open a Pull Request
+
+---
+
+## 📄 License
+
+This project is proprietary software owned by Open Space Technologies Inc.
+
+---
+
+## 📞 Support
+
+For issues or questions:
+1. Check the [documentation](docs/README.md)
+2. Review [CHANGELOG.md](CHANGELOG.md) for recent changes
+3. Open an issue on GitHub
+
+---
+
+## 🎉 Changelog
+
+See [CHANGELOG.md](CHANGELOG.md) for recent updates and fixes.
+
+---
+
+**Built with ❤️ by Open Space Technologies Inc.**
