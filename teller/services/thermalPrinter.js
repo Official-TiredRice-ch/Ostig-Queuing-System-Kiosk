@@ -4,6 +4,7 @@
 
 import { Platform, PermissionsAndroid } from 'react-native';
 import { BleManager } from 'react-native-ble-plx';
+import logger from '../utils/logger';
 
 class ThermalPrinterService {
   constructor() {
@@ -96,15 +97,19 @@ class ThermalPrinterService {
     try {
       console.log('🔄 Connecting to printer...');
       console.log('📡 Address:', this.printerAddress);
+      await logger.printer('Attempting to connect to printer', { address: this.printerAddress });
 
       if (this._isConnected) {
         console.log('✅ Already connected');
+        await logger.printer('Already connected to printer');
         return true;
       }
 
       const hasPermission = await this.requestBluetoothPermissions();
       if (!hasPermission) {
-        throw new Error('Bluetooth permissions required');
+        const error = new Error('Bluetooth permissions required');
+        await logger.error('Bluetooth permissions denied', error);
+        throw error;
       }
 
       // Connect to device
@@ -113,10 +118,12 @@ class ThermalPrinterService {
       
       this._isConnected = true;
       console.log('✅ Connected!');
+      await logger.printer('Successfully connected to printer', { address: this.printerAddress });
       return true;
 
     } catch (error) {
       console.error('❌ Connection failed:', error);
+      await logger.error('Printer connection failed', error);
       this._isConnected = false;
       throw new Error('Could not connect. Please:\n1. Turn printer ON\n2. Pair in Bluetooth settings\n3. Make sure address is correct');
     }

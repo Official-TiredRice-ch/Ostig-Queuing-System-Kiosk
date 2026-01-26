@@ -24,6 +24,7 @@ Welcome to the Teller Queue Management System documentation.
 - **[BUILD_FOR_IMIN.md](BUILD_FOR_IMIN.md)** - Build for imin devices
 - **[AUTO_IP_SETUP.md](AUTO_IP_SETUP.md)** - Automatic IP discovery setup
 - **[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)** - Project organization
+- **[LOGGING_GUIDE.md](LOGGING_GUIDE.md)** - Logging system guide
 
 ### Printer Guides
 - **[PRINTING_SETUP.md](PRINTING_SETUP.md)** - Complete printing setup

@@ -155,6 +155,12 @@ app.get('/health', (req, res) => {
 // Start server
 const localIP = getLocalIPAddress();
 app.listen(PORT, '0.0.0.0', () => {
+  logger.info(`Server started on port ${PORT}`, {
+    localAPI: `http://localhost:${PORT}`,
+    networkAPI: `http://${localIP}:${PORT}`,
+    mobileAPI: `http://${localIP}:${PORT}`
+  });
+  
   console.log(`Server running on port ${PORT}`);
   console.log(`Local API: http://localhost:${PORT}`);
   console.log(`Network API: http://${localIP}:${PORT}`);
@@ -168,10 +174,13 @@ app.listen(PORT, '0.0.0.0', () => {
 
 // Graceful shutdown
 process.on('SIGINT', () => {
+  logger.info('Shutting down server gracefully');
   db.close((err) => {
     if (err) {
+      logger.error('Error closing database', err);
       console.error(err.message);
     }
+    logger.info('Database connection closed');
     console.log('Database connection closed.');
     process.exit(0);
   });
