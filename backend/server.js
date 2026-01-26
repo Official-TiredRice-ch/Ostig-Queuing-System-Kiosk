@@ -4,6 +4,7 @@ const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
 const { getLocalIPAddress } = require('./utils/network');
 const DatabaseManager = require('./utils/database');
+const logger = require('./utils/logger');
 require('dotenv').config();
 
 const app = express();
@@ -26,8 +27,10 @@ app.use(express.json());
 const dbPath = path.join(__dirname, 'database', 'teller.db');
 const db = new sqlite3.Database(dbPath, (err) => {
   if (err) {
+    logger.error('Error opening database', err);
     console.error('Error opening database:', err.message);
   } else {
+    logger.info('Connected to SQLite database');
     console.log('Connected to SQLite database');
     initializeDatabase();
   }
@@ -48,8 +51,10 @@ async function initializeDatabase() {
     // Then run migrations for schema updates
     await dbManager.runMigrations();
     
+    logger.info('Database initialization completed');
     console.log('Database initialization completed');
   } catch (error) {
+    logger.error('Database initialization error', error);
     console.error('Database initialization error:', error);
   }
 }
