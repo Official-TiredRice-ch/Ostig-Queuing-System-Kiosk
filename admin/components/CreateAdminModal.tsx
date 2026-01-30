@@ -6,6 +6,8 @@ import {
   TextInput,
   View,
   ActivityIndicator,
+  ScrollView,
+  useWindowDimensions,
 } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -21,6 +23,7 @@ interface CreateAdminModalProps {
 export default function CreateAdminModal({ visible, onClose, onSuccess }: CreateAdminModalProps) {
   const colorScheme = useColorScheme();
   const theme = colorScheme ?? 'light';
+  const { height } = useWindowDimensions();
   
   console.log('CreateAdminModal rendered, visible:', visible);
   
@@ -32,6 +35,9 @@ export default function CreateAdminModal({ visible, onClose, onSuccess }: Create
     muted: theme === 'dark' ? '#9BA1A6' : '#6B7280',
     overlay: theme === 'dark' ? 'rgba(0, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.5)',
   };
+
+  // Calculate max height for modal (90% of screen height minus padding)
+  const maxModalHeight = height * 0.9;
 
   const [formData, setFormData] = useState({
     name: '',
@@ -185,7 +191,7 @@ export default function CreateAdminModal({ visible, onClose, onSuccess }: Create
       <View style={[styles.overlay, { backgroundColor: palette.overlay }]}>
         <Pressable style={styles.overlayPress} onPress={handleClose} />
         
-        <View style={[styles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+        <View style={[styles.modal, { backgroundColor: palette.card, borderColor: palette.border, maxHeight: maxModalHeight }]}>
           <View style={styles.modalHeader}>
             <ThemedText style={styles.modalTitle}>Create Admin Account</ThemedText>
             <Pressable onPress={handleClose} style={styles.closeButton}>
@@ -193,7 +199,12 @@ export default function CreateAdminModal({ visible, onClose, onSuccess }: Create
             </Pressable>
           </View>
 
-          <View style={styles.modalBody}>
+          <ScrollView 
+            style={styles.modalBodyScroll}
+            contentContainerStyle={styles.modalBody}
+            showsVerticalScrollIndicator={true}
+            bounces={false}
+          >
             {/* Error Banner */}
             {errorMessage && (
               <View style={styles.errorBanner}>
@@ -290,7 +301,7 @@ export default function CreateAdminModal({ visible, onClose, onSuccess }: Create
                 🔒 Password will be encrypted using bcrypt for security
               </ThemedText>
             </View>
-          </View>
+          </ScrollView>
 
           <View style={styles.modalFooter}>
             <Pressable
@@ -343,6 +354,7 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
+    overflow: 'hidden',
   },
   modalHeader: {
     flexDirection: 'row',
@@ -367,6 +379,10 @@ const styles = StyleSheet.create({
   closeButtonText: {
     fontSize: 18,
     fontWeight: '600',
+  },
+  modalBodyScroll: {
+    flexGrow: 0,
+    flexShrink: 1,
   },
   modalBody: {
     padding: 20,

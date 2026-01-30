@@ -1,14 +1,15 @@
-import React, { useMemo, useState, useEffect } from 'react';
-import { Alert, Pressable, ScrollView, Switch, TextInput, View, useWindowDimensions } from 'react-native';
+import React, { useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 
+import { settingsStyles as styles } from '@/app/src/styles/settingsStyles';
+import { modalStyles } from '@/app/src/styles/settingsStyles';
+import CreateAdminModal from '@/components/CreateAdminModal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Colors } from '@/constants/theme';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { useAuth } from '@/contexts/AuthContext';
-import CreateAdminModal from '@/components/CreateAdminModal';
 import { API_ENDPOINTS } from '@/config/api';
-import { settingsStyles as styles } from '@/app/src/styles/settingsStyles';
+import { Colors } from '@/constants/theme';
+import { useAuth } from '@/contexts/AuthContext';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 type AdminUser = {
   id: string;
@@ -183,6 +184,7 @@ export default function SettingsScreen() {
       border: theme === 'dark' ? '#263040' : '#DDE6F4',
       ink: Colors[theme].text,
       muted: theme === 'dark' ? '#9BA1A6' : '#6B7280',
+      overlay: theme === 'dark' ? 'rgba(0, 0, 0, 0.8)' : 'rgba(0, 0, 0, 0.5)',
     }),
     [theme]
   );
@@ -190,6 +192,14 @@ export default function SettingsScreen() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [modalVisible, setModalVisible] = useState(false);
   const [loadingUsers, setLoadingUsers] = useState(true);
+  const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
+  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [dialog, setDialog] = useState<{ visible: boolean; title: string; message: string }>({
+    visible: false,
+    title: '',
+    message: '',
+  });
   const [auditLogs, setAuditLogs] = useState<ActivityLog[]>([]);
   const [loadingLogs, setLoadingLogs] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
@@ -356,7 +366,12 @@ export default function SettingsScreen() {
   }
 
   function editUser(id: string) {
-    window.alert('Edit Feature\n\nEdit functionality coming soon! For now, you can delete and recreate the admin account.');
+    const target = users.find((u) => u.id === id);
+    setDialog({
+      visible: true,
+      title: 'Edit Admin',
+      message: `Edit functionality is coming soon.\n\nFor now, you can delete and recreate the admin account.${target?.name ? `\n\nSelected: ${target.name}` : ''}`,
+    });
   }
 
   function handleModalSuccess() {
@@ -379,13 +394,17 @@ export default function SettingsScreen() {
   const displayedLogs = auditLogs.slice(startIndex, endIndex);
   const hasMoreLogs = auditLogs.length > logsPerPage;
 
-  async function deleteUser(id: string) {
-    const confirmed = window.confirm('Are you sure you want to delete this admin account?');
-    
-    if (!confirmed) return;
+  function deleteUser(id: string) {
+    setDeleteTargetId(id);
+    setIsDeleteModalVisible(true);
+  }
+
+  async function confirmDeleteUser() {
+    if (!deleteTargetId) return;
 
     try {
-      const response = await fetch(API_ENDPOINTS.ADMIN_DELETE(id), {
+      setIsDeleting(true);
+      const response = await fetch(API_ENDPOINTS.ADMIN_DELETE(deleteTargetId), {
         method: 'DELETE',
       });
 
@@ -393,12 +412,17 @@ export default function SettingsScreen() {
         throw new Error('Failed to delete admin account');
       }
 
-      window.alert('Admin account deleted successfully');
-      fetchAdminUsers(); // Refresh the list
-      fetchAuditLogs(); // Refresh audit logs
+      setIsDeleteModalVisible(false);
+      setDeleteTargetId(null);
+      setDialog({ visible: true, title: 'Success', message: 'Admin account deleted successfully.' });
+      fetchAdminUsers();
+      fetchAuditLogs();
     } catch (error) {
       console.error('Error deleting admin:', error);
-      window.alert('Failed to delete admin account');
+      setIsDeleteModalVisible(false);
+      setDialog({ visible: true, title: 'Error', message: 'Failed to delete admin account.' });
+    } finally {
+      setIsDeleting(false);
     }
   }
 
@@ -475,6 +499,100 @@ export default function SettingsScreen() {
                   ))}
                 </View>
               </ScrollView>
+
+      <Modal
+        visible={isDeleteModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => (isDeleting ? undefined : setIsDeleteModalVisible(false))}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
+          <Pressable
+            style={modalStyles.overlayPress}
+            onPress={() => {
+              if (!isDeleting) setIsDeleteModalVisible(false);
+            }}
+          />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Delete admin account?</ThemedText>
+              <Pressable
+                onPress={() => {
+                  if (!isDeleting) setIsDeleteModalVisible(false);
+                }}
+                style={modalStyles.closeButton}
+                disabled={isDeleting}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={modalStyles.modalBody}>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>
+                This action cannot be undone.
+              </ThemedText>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted, marginTop: 6 }]}
+                numberOfLines={2}>
+                {(() => {
+                  const target = users.find((u) => u.id === deleteTargetId);
+                  return target?.name ? `Selected: ${target.name}` : 'Selected: (unknown)';
+                })()}
+              </ThemedText>
+            </View>
+
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={() => setIsDeleteModalVisible(false)}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
+                disabled={isDeleting}>
+                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmDeleteUser}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnDanger, isDeleting ? { opacity: 0.75 } : undefined]}
+                disabled={isDeleting}>
+                {isDeleting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText style={modalStyles.modalBtnDangerText}>Delete</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      <Modal
+        visible={dialog.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDialog({ visible: false, title: '', message: '' })}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
+          <Pressable
+            style={modalStyles.overlayPress}
+            onPress={() => setDialog({ visible: false, title: '', message: '' })}
+          />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>{dialog.title}</ThemedText>
+              <Pressable
+                onPress={() => setDialog({ visible: false, title: '', message: '' })}
+                style={modalStyles.closeButton}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+            <View style={modalStyles.modalBody}>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>{dialog.message}</ThemedText>
+            </View>
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={() => setDialog({ visible: false, title: '', message: '' })}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnPrimary]}>
+                <ThemedText style={modalStyles.modalBtnPrimaryText}>OK</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
             </View>
           </View>
 
@@ -903,3 +1021,4 @@ export default function SettingsScreen() {
     </ThemedView>
   );
 }
+
