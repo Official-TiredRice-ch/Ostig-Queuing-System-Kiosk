@@ -2,8 +2,10 @@ const express = require('express');
 const cors = require('cors');
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
+const { spawn } = require('child_process');
 const { getLocalIPAddress } = require('./utils/network');
 const DatabaseManager = require('./utils/database');
+const { createDefaultAdmin } = require('./utils/createDefaultAdmin');
 const logger = require('./utils/logger');
 require('dotenv').config();
 
@@ -51,6 +53,9 @@ async function initializeDatabase() {
     // Then run migrations for schema updates
     await dbManager.runMigrations();
     
+    // Create default admin account if none exists
+    await createDefaultAdmin(db);
+    
     logger.info('Database initialization completed');
     console.log('Database initialization completed');
   } catch (error) {
@@ -59,46 +64,17 @@ async function initializeDatabase() {
   }
 }
 
-// Create basic tables
-function createBasicTables() {
-  return new Promise((resolve, reject) => {
-    db.serialize(() => {
-      // Users table
-      db.run(`CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        name TEXT NOT NULL,
-        email TEXT UNIQUE NOT NULL,
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP
-      )`);
-
-      // Queue table for teller system (without service_number initially)
-      db.run(`CREATE TABLE IF NOT EXISTS queue (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        customer_name TEXT NOT NULL,
-        service_type TEXT NOT NULL,
-        priority TEXT DEFAULT 'regular',
-        status TEXT DEFAULT 'waiting',
-        created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-        served_at DATETIME
-      )`, (err) => {
-        if (err) {
-          reject(err);
-        } else {
-          console.log('Basic tables created');
-          resolve();
-        }
-      });
-    });
-  });
-}
-
 // Routes
 const queueRoutes = require('./routes/queue');
 const discoveryRoutes = require('./routes/discovery');
 const ticketRoutes = require('./routes/tickets');
+const adminRoutes = require('./routes/admin');
+const auditLogsRoutes = require('./routes/audit-logs');
 app.use('/api/queue', queueRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api/tickets', ticketRoutes);
+app.use('/api/admin', adminRoutes);
+app.use('/api/audit-logs', auditLogsRoutes);
 
 // Test discovery route directly
 app.get('/api/test-discovery', (req, res) => {
@@ -154,6 +130,8 @@ app.get('/health', (req, res) => {
 
 // Start server
 const localIP = getLocalIPAddress();
+const adminPort = 8081; // Default Expo web port
+
 app.listen(PORT, '0.0.0.0', () => {
   logger.info(`Server started on port ${PORT}`, {
     localAPI: `http://localhost:${PORT}`,
@@ -161,20 +139,68 @@ app.listen(PORT, '0.0.0.0', () => {
     mobileAPI: `http://${localIP}:${PORT}`
   });
   
+  console.log('\n========================================');
+  console.log('🚀 BACKEND SERVER RUNNING');
+  console.log('========================================');
   console.log(`Server running on port ${PORT}`);
-  console.log(`Local API: http://localhost:${PORT}`);
-  console.log(`Network API: http://${localIP}:${PORT}`);
-  console.log(`Mobile/External API: http://${localIP}:${PORT}`);
+  console.log(`Local API:    http://localhost:${PORT}`);
+  console.log(`Network API:  http://${localIP}:${PORT}`);
   console.log('');
   console.log('Available endpoints:');
   console.log(`  GET  ${localIP}:${PORT}/api/queue`);
   console.log(`  POST ${localIP}:${PORT}/api/queue`);
   console.log(`  GET  ${localIP}:${PORT}/api/queue/stats`);
+  console.log('');
+  console.log('========================================');
+  console.log('📱 STARTING ADMIN DASHBOARD...');
+  console.log('========================================\n');
+  
+  // Automatically start the admin web server
+  const adminPath = path.join(__dirname, '..', 'admin');
+  
+  console.log('Starting admin dashboard in 3 seconds...\n');
+  
+  setTimeout(() => {
+    const adminProcess = spawn('npm', ['run', 'start:web'], {
+      cwd: adminPath,
+      stdio: 'inherit',
+      shell: true,
+      env: { ...process.env, EXPO_DEVTOOLS_LISTEN_ADDRESS: '0.0.0.0' }
+    });
+
+    adminProcess.on('error', (err) => {
+      console.error('\n❌ Failed to start admin dashboard:', err.message);
+      console.log('\nYou can start it manually:');
+      console.log('  cd admin');
+      console.log('  npm run start:web\n');
+    });
+
+    // Store the process so we can kill it on shutdown
+    global.adminProcess = adminProcess;
+    
+    console.log('========================================');
+    console.log('Admin Dashboard will be available at:');
+    console.log(`  Local:    http://localhost:${adminPort}`);
+    console.log(`  Network:  http://${localIP}:${adminPort}`);
+    console.log('');
+    console.log('Login credentials:');
+    console.log('  Username: admin');
+    console.log('  Password: admin123');
+    console.log('========================================\n');
+  }, 3000);
 });
 
 // Graceful shutdown
 process.on('SIGINT', () => {
   logger.info('Shutting down server gracefully');
+  console.log('\n\nShutting down...');
+  
+  // Kill admin process if it exists
+  if (global.adminProcess) {
+    console.log('Stopping admin dashboard...');
+    global.adminProcess.kill();
+  }
+  
   db.close((err) => {
     if (err) {
       logger.error('Error closing database', err);
