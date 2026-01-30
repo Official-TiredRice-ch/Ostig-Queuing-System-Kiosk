@@ -70,15 +70,15 @@ export default function TabLayout() {
       <Tabs.Screen
         name="explore"
         options={{
-          href: null, // Hide from tabs
+          href: null,
         }}
       />
       <Tabs.Screen
         name="dashboard-improved"
         options={{
-          href: null, // Hide from tabs
+          href: null,
         }}
       />
-    </Tabs>
+      </Tabs>
   );
 }

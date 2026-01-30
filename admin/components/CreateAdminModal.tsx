@@ -9,6 +9,7 @@ import {
   ScrollView,
   useWindowDimensions,
 } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { ThemedText } from '@/components/themed-text';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { Colors } from '@/constants/theme';
@@ -277,7 +278,11 @@ export default function CreateAdminModal({ visible, onClose, onSuccess }: Create
                   onPress={() => setShowPassword(!showPassword)}
                   style={styles.eyeButton}
                 >
-                  <ThemedText style={styles.eyeText}>{showPassword ? '👁️' : '👁️‍🗨️'}</ThemedText>
+                  <Ionicons 
+                    name={showPassword ? 'eye-outline' : 'eye-off-outline'} 
+                    size={20} 
+                    color={palette.muted}
+                  />
                 </Pressable>
               </View>
             </View>
@@ -413,9 +418,7 @@ const styles = StyleSheet.create({
     right: 12,
     top: 12,
     padding: 4,
-  },
-  eyeText: {
-    fontSize: 20,
+    borderRadius: 4,
   },
   infoBox: {
     backgroundColor: '#0A7EA410',

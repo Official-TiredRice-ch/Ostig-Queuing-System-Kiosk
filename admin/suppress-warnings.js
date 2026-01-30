@@ -22,6 +22,17 @@ console.warn = function(...args) {
     return; // Suppress this specific warning
   }
   
+  // Suppress "missing default export" warnings for style files
+  // Style files are not React components and don't need default exports
+  if (
+    args[0] && 
+    typeof args[0] === 'string' && 
+    (args[0].includes('Route "./src/styles/') || 
+     args[0].includes('is missing the required default export'))
+  ) {
+    return; // Suppress style file route warnings
+  }
+  
   // Allow all other warnings through
   originalWarn.apply(console, args);
 };

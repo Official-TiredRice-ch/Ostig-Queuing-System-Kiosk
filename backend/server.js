@@ -47,10 +47,7 @@ async function initializeDatabase() {
     // Create database manager
     const dbManager = new DatabaseManager(db);
     
-    // First create basic tables
-    await createBasicTables();
-    
-    // Then run migrations for schema updates
+    // Run migrations to create/update all tables
     await dbManager.runMigrations();
     
     // Create default admin account if none exists
@@ -70,11 +67,13 @@ const discoveryRoutes = require('./routes/discovery');
 const ticketRoutes = require('./routes/tickets');
 const adminRoutes = require('./routes/admin');
 const auditLogsRoutes = require('./routes/audit-logs');
+const tellerRoutes = require('./routes/teller');
 app.use('/api/queue', queueRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/audit-logs', auditLogsRoutes);
+app.use('/api/teller', tellerRoutes);
 
 // Test discovery route directly
 app.get('/api/test-discovery', (req, res) => {
