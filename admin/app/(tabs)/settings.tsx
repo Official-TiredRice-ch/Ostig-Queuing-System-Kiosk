@@ -1171,7 +1171,7 @@ export default function SettingsScreen() {
                           <ThemedText style={[styles.td, { width: 100 }]}>{log.recordId}</ThemedText>
                           <ThemedText style={[styles.td, { width: 120 }]} numberOfLines={1}>{log.performedBy}</ThemedText>
                           <ThemedText style={[styles.td, { flex: 1, minWidth: 200 }]} numberOfLines={2}>{log.description}</ThemedText>
-                          <ThemedText style={[styles.td, { width: 150 }]} numberOfLines={1}>{log.timestamp}</ThemedText>
+                          <ThemedText style={[styles.td, { width: 180 }]} numberOfLines={1}>{log.timestamp}</ThemedText>
                         </View>
                       ))}
                       

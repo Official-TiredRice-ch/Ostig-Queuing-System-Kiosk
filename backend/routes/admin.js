@@ -2,12 +2,12 @@ const express = require('express');
 const bcrypt = require('bcrypt');
 const router = express.Router();
 
-// Helper function to log audit events
+// Helper function to log audit events (with Philippine time UTC+8)
 function logAudit(db, { action, table, recordId, performedBy, description }) {
   return new Promise((resolve, reject) => {
     db.run(`
-      INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp)
+      VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))
     `, [action, table, recordId, performedBy, description], function(err) {
       if (err) {
         console.error('Error logging audit:', err);

@@ -72,10 +72,10 @@ router.post('/', async (req, res) => {
       [service_name, short_Name, reg, prio, status || 'on']
     );
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'CREATE',
         'kiosk_services',
@@ -151,10 +151,10 @@ router.put('/:id', async (req, res) => {
       values
     );
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'UPDATE',
         'kiosk_services',
@@ -193,10 +193,10 @@ router.patch('/:id/toggle', async (req, res) => {
       [newStatus, id]
     );
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'UPDATE',
         'kiosk_services',
@@ -233,10 +233,10 @@ router.delete('/:id', async (req, res) => {
     // Delete service
     await dbRun(db, 'DELETE FROM kiosk_services WHERE id = ?', [id]);
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'DELETE',
         'kiosk_services',

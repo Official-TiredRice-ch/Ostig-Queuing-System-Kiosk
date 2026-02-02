@@ -23,14 +23,7 @@ router.get('/', (req, res) => {
       res.status(500).json({ error: err.message });
       return;
     }
-    
-    // Convert timestamps to ISO format with UTC indicator
-    const rowsWithISOTimestamp = rows.map(row => ({
-      ...row,
-      date_timestamp: row.date_timestamp ? row.date_timestamp.replace(' ', 'T') + 'Z' : null
-    }));
-    
-    res.json(rowsWithISOTimestamp);
+    res.json(rows);
   });
 });
 

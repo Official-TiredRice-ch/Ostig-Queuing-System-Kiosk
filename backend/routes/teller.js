@@ -80,10 +80,10 @@ router.post('/', async (req, res) => {
       [teller_name, teller_username, hashedPassword, 'Active']
     );
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'CREATE',
         'teller_account',
@@ -164,10 +164,10 @@ router.put('/:id', async (req, res) => {
       values
     );
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'UPDATE',
         'teller_account',
@@ -201,10 +201,10 @@ router.delete('/:id', async (req, res) => {
     // Delete teller
     await dbRun(db, 'DELETE FROM teller_account WHERE id = ?', [id]);
 
-    // Log to audit_logs
+    // Log to audit_logs (with Philippine time UTC+8)
     await dbRun(db,
-      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description) 
-       VALUES (?, ?, ?, ?, ?)`,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
       [
         'DELETE',
         'teller_account',
