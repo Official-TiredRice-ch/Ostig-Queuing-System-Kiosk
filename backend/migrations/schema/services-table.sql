@@ -1,0 +1,10 @@
+
+CREATE TABLE IF NOT EXISTS kiosk_services (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    service_name TEXT NOT NULL,
+    short_Name TEXT NOT NULL,
+    reg TEXT NOT NULL,
+    prio TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);

@@ -5,6 +5,7 @@ import { settingsStyles as styles } from '@/app/src/styles/settingsStyles';
 import { modalStyles } from '@/app/src/styles/settingsStyles';
 import CreateAdminModal from '@/components/CreateAdminModal';
 import CreateTellerModal from '@/components/CreateTellerModal';
+import CreateServicesModal from '@/components/CreateServicesModal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { API_ENDPOINTS } from '@/config/api';
@@ -26,12 +27,11 @@ type TellerGroup = {
 
 type ServiceRow = {
   id: string;
-  service: string;
-  req: string;
+  service_name: string;
+  short_Name: string;
+  reg: string;
   prio: string;
-  shortName: string;
-  enabled: boolean;
-  sched: string;
+  status: string;
 };
 
 type ActivityLog = {
@@ -214,6 +214,7 @@ export default function SettingsScreen() {
     fetchAdminUsers();
     fetchAuditLogs();
     fetchTellers();
+    fetchServices();
   }, []);
 
   const fetchAdminUsers = async () => {
@@ -365,14 +366,9 @@ export default function SettingsScreen() {
   const [currentTellerPage, setCurrentTellerPage] = useState(1);
   const tellersPerPage = 5;
 
-  const [services, setServices] = useState<ServiceRow[]>([
-    { id: '1', service: 'TELLER', req: 'T', prio: 'RPTEL', shortName: 'Teller', enabled: true, sched: '' },
-    { id: '2', service: 'SALARY_LOAN', req: 'SL', prio: 'PSL', shortName: 'Salary Loan', enabled: true, sched: '' },
-    { id: '3', service: 'VERIFICATION', req: 'V', prio: 'PV', shortName: 'Verification', enabled: true, sched: '' },
-    { id: '4', service: 'NEW_ACCOUNTS', req: 'NA', prio: 'PNA', shortName: 'New Accounts', enabled: true, sched: '' },
-    { id: '5', service: 'MDS', req: 'M', prio: 'PMDS', shortName: 'MDS', enabled: true, sched: '' },
-    { id: '6', service: 'PASSBOOK_UPDATING', req: 'PU', prio: 'PPU', shortName: 'Passbook Updating', enabled: true, sched: '' },
-  ]);
+  const [services, setServices] = useState<ServiceRow[]>([]);
+  const [loadingServices, setLoadingServices] = useState(true);
+  const [servicesModalVisible, setServicesModalVisible] = useState(false);
 
   const [voiceRate, setVoiceRate] = useState(31);
   const [voicePitch, setVoicePitch] = useState(50);
@@ -509,8 +505,135 @@ export default function SettingsScreen() {
     }
   }
 
-  function toggleService(id: string) {
-    setServices((prev) => prev.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s)));
+  const fetchServices = async () => {
+    try {
+      setLoadingServices(true);
+      
+      let url = API_ENDPOINTS.SERVICES_LIST;
+      if (!url || url.includes('undefined')) {
+        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        const baseUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' 
+          ? `http://${hostname}:3000` 
+          : 'http://localhost:3000';
+        url = `${baseUrl}/api/services`;
+        console.warn('⚠️ API_ENDPOINTS.SERVICES_LIST was undefined, using fallback:', url);
+      }
+      
+      const response = await fetch(url);
+      
+      if (!response.ok) {
+        throw new Error('Failed to fetch services');
+      }
+
+      const data = await response.json();
+      
+      const transformedServices = data.map((service: any) => ({
+        id: String(service.id),
+        service_name: service.service_name,
+        short_Name: service.short_Name || service.short_name, // Handle both cases
+        reg: service.reg,
+        prio: service.prio,
+        status: service.status,
+      }));
+
+      setServices(transformedServices);
+    } catch (error) {
+      console.error('Error fetching services:', error);
+      Alert.alert('Error', 'Failed to load services');
+    } finally {
+      setLoadingServices(false);
+    }
+  };
+
+  async function toggleService(id: string) {
+    try {
+      // Construct URL with fallback (in case API_ENDPOINTS is cached)
+      let url;
+      try {
+        url = typeof API_ENDPOINTS.SERVICES_TOGGLE === 'function' 
+          ? API_ENDPOINTS.SERVICES_TOGGLE(id) 
+          : undefined;
+      } catch (e) {
+        console.warn('API_ENDPOINTS.SERVICES_TOGGLE not available, using fallback');
+        url = undefined;
+      }
+      
+      if (!url || url.includes('undefined')) {
+        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        const baseUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' 
+          ? `http://${hostname}:3000` 
+          : 'http://localhost:3000';
+        url = `${baseUrl}/api/services/${id}/toggle`;
+        console.warn('⚠️ Using fallback URL for toggle:', url);
+      }
+      
+      const response = await fetch(url, {
+        method: 'PATCH',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to toggle service status');
+      }
+
+      fetchServices();
+      fetchAuditLogs();
+    } catch (error) {
+      console.error('Error toggling service:', error);
+      Alert.alert('Error', 'Failed to toggle service status');
+    }
+  }
+
+  async function deleteService(id: string) {
+    const confirmed = window.confirm('Are you sure you want to delete this service?');
+    
+    if (!confirmed) return;
+
+    try {
+      // Construct URL with fallback (in case API_ENDPOINTS is cached)
+      let url;
+      try {
+        url = typeof API_ENDPOINTS.SERVICES_DELETE === 'function' 
+          ? API_ENDPOINTS.SERVICES_DELETE(id) 
+          : undefined;
+      } catch (e) {
+        console.warn('API_ENDPOINTS.SERVICES_DELETE not available, using fallback');
+        url = undefined;
+      }
+      
+      if (!url || url.includes('undefined')) {
+        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        const baseUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' 
+          ? `http://${hostname}:3000` 
+          : 'http://localhost:3000';
+        url = `${baseUrl}/api/services/${id}`;
+        console.warn('⚠️ Using fallback URL for delete:', url);
+      }
+      
+      const response = await fetch(url, {
+        method: 'DELETE',
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to delete service');
+      }
+
+      window.alert('Service deleted successfully');
+      fetchServices();
+      fetchAuditLogs();
+    } catch (error) {
+      console.error('Error deleting service:', error);
+      window.alert('Failed to delete service');
+    }
+  }
+
+  function addService() {
+    console.log('Add Service button clicked - opening modal');
+    setServicesModalVisible(true);
+  }
+
+  function handleServicesModalSuccess() {
+    fetchServices();
+    fetchAuditLogs();
   }
 
   return (
@@ -545,132 +668,62 @@ export default function SettingsScreen() {
           <ScrollView contentContainerStyle={{ paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
           {/* Services Settings Card - Full Width */}
           <View style={[styles.card, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <ThemedText type="subtitle" style={styles.cardTitle}>
-              Services Settings
-            </ThemedText>
+            <View style={styles.cardHeaderRow}>
+              <ThemedText type="subtitle" style={styles.cardTitle}>
+                Services Settings
+              </ThemedText>
+              <ActionButton label="Add Service" tone="primary" onPress={addService} />
+            </View>
 
             <View style={styles.cardContent}>
-              <ScrollView horizontal={isNarrow} showsHorizontalScrollIndicator={false}>
-                <View style={[styles.tableInner, isNarrow ? styles.tableInnerNarrow : undefined]}>
-                  <View style={[styles.tableHeader, { borderColor: palette.border }]}>
-                    <ThemedText style={[styles.th, { flex: 1.3 }]}>Service</ThemedText>
-                    <ThemedText style={[styles.th, { width: 52 }]}>Req</ThemedText>
-                    <ThemedText style={[styles.th, { width: 72 }]}>Prio</ThemedText>
-                    <ThemedText style={[styles.th, { flex: 1.2 }]}>Short Name</ThemedText>
-                    <ThemedText style={[styles.th, { width: 68, textAlign: 'center' }]}>Status</ThemedText>
-                  </View>
-
-                  {services.map((s) => (
-                    <View key={s.id} style={[styles.tableRow, { borderColor: palette.border }]}>
-                      <ThemedText style={[styles.td, { flex: 1.3 }]} numberOfLines={1}>
-                        {s.service}
-                      </ThemedText>
-                      <ThemedText style={[styles.td, { width: 52 }]}>{s.req}</ThemedText>
-                      <ThemedText style={[styles.td, { width: 72 }]}>{s.prio}</ThemedText>
-                      <ThemedText style={[styles.td, { flex: 1.2 }]} numberOfLines={1}>
-                        {s.shortName}
-                      </ThemedText>
-                      <View style={[styles.tableSwitchCell, { width: 68 }]}>
-                        <Switch value={s.enabled} onValueChange={() => toggleService(s.id)} />
-                      </View>
-                    </View>
-                  ))}
+              {loadingServices ? (
+                <View style={styles.loadingContainer}>
+                  <ThemedText style={[styles.loadingText, { color: palette.muted }]}>
+                    Loading services...
+                  </ThemedText>
                 </View>
-              </ScrollView>
+              ) : services.length === 0 ? (
+                <View style={styles.emptyContainer}>
+                  <ThemedText style={[styles.emptyText, { color: palette.muted }]}>
+                    No services yet. Click "Add Service" to create one.
+                  </ThemedText>
+                </View>
+              ) : (
+                <ScrollView horizontal={isNarrow} showsHorizontalScrollIndicator={false}>
+                  <View style={[styles.tableInner, isNarrow ? styles.tableInnerNarrow : undefined]}>
+                    <View style={[styles.tableHeader, { borderColor: palette.border }]}>
+                      <ThemedText style={[styles.th, { flex: 1.3 }]}>Service</ThemedText>
+                      <ThemedText style={[styles.th, { width: 52 }]}>Req</ThemedText>
+                      <ThemedText style={[styles.th, { width: 72 }]}>Prio</ThemedText>
+                      <ThemedText style={[styles.th, { flex: 1.2 }]}>Short Name</ThemedText>
+                      <ThemedText style={[styles.th, { width: 68, textAlign: 'center' }]}>Status</ThemedText>
+                      <ThemedText style={[styles.th, { width: 150, textAlign: 'center' }]}>Actions</ThemedText>
+                    </View>
 
-      <Modal
-        visible={isDeleteModalVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => (isDeleting ? undefined : setIsDeleteModalVisible(false))}>
-        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
-          <Pressable
-            style={modalStyles.overlayPress}
-            onPress={() => {
-              if (!isDeleting) setIsDeleteModalVisible(false);
-            }}
-          />
-          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <View style={modalStyles.modalHeader}>
-              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Delete admin account?</ThemedText>
-              <Pressable
-                onPress={() => {
-                  if (!isDeleting) setIsDeleteModalVisible(false);
-                }}
-                style={modalStyles.closeButton}
-                disabled={isDeleting}>
-                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
-              </Pressable>
-            </View>
-
-            <View style={modalStyles.modalBody}>
-              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>
-                This action cannot be undone.
-              </ThemedText>
-              <ThemedText style={[modalStyles.modalText, { color: palette.muted, marginTop: 6 }]}
-                numberOfLines={2}>
-                {(() => {
-                  const target = users.find((u) => u.id === deleteTargetId);
-                  return target?.name ? `Selected: ${target.name}` : 'Selected: (unknown)';
-                })()}
-              </ThemedText>
-            </View>
-
-            <View style={modalStyles.modalFooter}>
-              <Pressable
-                onPress={() => setIsDeleteModalVisible(false)}
-                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
-                disabled={isDeleting}>
-                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
-              </Pressable>
-
-              <Pressable
-                onPress={confirmDeleteUser}
-                style={[modalStyles.modalBtn, modalStyles.modalBtnDanger, isDeleting ? { opacity: 0.75 } : undefined]}
-                disabled={isDeleting}>
-                {isDeleting ? (
-                  <ActivityIndicator color="#FFFFFF" size="small" />
-                ) : (
-                  <ThemedText style={modalStyles.modalBtnDangerText}>Delete</ThemedText>
-                )}
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
-
-      <Modal
-        visible={dialog.visible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setDialog({ visible: false, title: '', message: '' })}>
-        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
-          <Pressable
-            style={modalStyles.overlayPress}
-            onPress={() => setDialog({ visible: false, title: '', message: '' })}
-          />
-          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
-            <View style={modalStyles.modalHeader}>
-              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>{dialog.title}</ThemedText>
-              <Pressable
-                onPress={() => setDialog({ visible: false, title: '', message: '' })}
-                style={modalStyles.closeButton}>
-                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
-              </Pressable>
-            </View>
-            <View style={modalStyles.modalBody}>
-              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>{dialog.message}</ThemedText>
-            </View>
-            <View style={modalStyles.modalFooter}>
-              <Pressable
-                onPress={() => setDialog({ visible: false, title: '', message: '' })}
-                style={[modalStyles.modalBtn, modalStyles.modalBtnPrimary]}>
-                <ThemedText style={modalStyles.modalBtnPrimaryText}>OK</ThemedText>
-              </Pressable>
-            </View>
-          </View>
-        </View>
-      </Modal>
+                    {services.map((s) => (
+                      <View key={s.id} style={[styles.tableRow, { borderColor: palette.border }]}>
+                        <ThemedText style={[styles.td, { flex: 1.3 }]} numberOfLines={1}>
+                          {s.service_name}
+                        </ThemedText>
+                        <ThemedText style={[styles.td, { width: 52 }]}>{s.reg}</ThemedText>
+                        <ThemedText style={[styles.td, { width: 72 }]}>{s.prio}</ThemedText>
+                        <ThemedText style={[styles.td, { flex: 1.2 }]} numberOfLines={1}>
+                          {s.short_Name}
+                        </ThemedText>
+                        <View style={[styles.tableSwitchCell, { width: 68 }]}>
+                          <Switch 
+                            value={s.status === 'on'} 
+                            onValueChange={() => toggleService(s.id)} 
+                          />
+                        </View>
+                        <View style={[styles.rowActions, { width: 150, justifyContent: 'center' }]}>
+                          <ActionButton label="Delete" tone="danger" onPress={() => deleteService(s.id)} />
+                        </View>
+                      </View>
+                    ))}
+                  </View>
+                </ScrollView>
+              )}
             </View>
           </View>
 
@@ -1190,6 +1243,102 @@ export default function SettingsScreen() {
         </View>
       </ScrollView>
 
+      {/* Delete Admin Modal */}
+      <Modal
+        visible={isDeleteModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => (isDeleting ? undefined : setIsDeleteModalVisible(false))}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
+          <Pressable
+            style={modalStyles.overlayPress}
+            onPress={() => {
+              if (!isDeleting) setIsDeleteModalVisible(false);
+            }}
+          />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Delete admin account?</ThemedText>
+              <Pressable
+                onPress={() => {
+                  if (!isDeleting) setIsDeleteModalVisible(false);
+                }}
+                style={modalStyles.closeButton}
+                disabled={isDeleting}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={modalStyles.modalBody}>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>
+                This action cannot be undone.
+              </ThemedText>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted, marginTop: 6 }]}
+                numberOfLines={2}>
+                {(() => {
+                  const target = users.find((u) => u.id === deleteTargetId);
+                  return target?.name ? `Selected: ${target.name}` : 'Selected: (unknown)';
+                })()}
+              </ThemedText>
+            </View>
+
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={() => setIsDeleteModalVisible(false)}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
+                disabled={isDeleting}>
+                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmDeleteUser}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnDanger, isDeleting ? { opacity: 0.75 } : undefined]}
+                disabled={isDeleting}>
+                {isDeleting ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText style={modalStyles.modalBtnDangerText}>Delete</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Dialog Modal */}
+      <Modal
+        visible={dialog.visible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setDialog({ visible: false, title: '', message: '' })}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
+          <Pressable
+            style={modalStyles.overlayPress}
+            onPress={() => setDialog({ visible: false, title: '', message: '' })}
+          />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>{dialog.title}</ThemedText>
+              <Pressable
+                onPress={() => setDialog({ visible: false, title: '', message: '' })}
+                style={modalStyles.closeButton}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+            <View style={modalStyles.modalBody}>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>{dialog.message}</ThemedText>
+            </View>
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={() => setDialog({ visible: false, title: '', message: '' })}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnPrimary]}>
+                <ThemedText style={modalStyles.modalBtnPrimaryText}>OK</ThemedText>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       {/* Create Admin Modal */}
       <CreateAdminModal
         visible={modalVisible}
@@ -1202,6 +1351,13 @@ export default function SettingsScreen() {
         visible={tellerModalVisible}
         onClose={() => setTellerModalVisible(false)}
         onSuccess={handleTellerModalSuccess}
+      />
+
+      {/* Create Services Modal */}
+      <CreateServicesModal
+        visible={servicesModalVisible}
+        onClose={() => setServicesModalVisible(false)}
+        onSuccess={handleServicesModalSuccess}
       />
     </ThemedView>
   );

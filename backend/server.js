@@ -15,12 +15,7 @@ const PORT = process.env.PORT || 3000;
 // Middleware
 app.use(cors({
   origin: '*', // Allow all origins for development
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
-  allowedHeaders: ['Content-Type', 'Authorization']
-}));
-app.use(cors({
-  origin: '*', // Allow all origins for development
-  methods: ['GET', 'POST', 'PUT', 'DELETE'],
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
   allowedHeaders: ['Content-Type', 'Authorization']
 }));
 app.use(express.json());
@@ -68,12 +63,14 @@ const ticketRoutes = require('./routes/tickets');
 const adminRoutes = require('./routes/admin');
 const auditLogsRoutes = require('./routes/audit-logs');
 const tellerRoutes = require('./routes/teller');
+const servicesRoutes = require('./routes/services');
 app.use('/api/queue', queueRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api/tickets', ticketRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/audit-logs', auditLogsRoutes);
 app.use('/api/teller', tellerRoutes);
+app.use('/api/services', servicesRoutes);
 
 // Test discovery route directly
 app.get('/api/test-discovery', (req, res) => {
