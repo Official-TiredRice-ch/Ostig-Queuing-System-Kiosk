@@ -307,7 +307,15 @@ export default function SettingsScreen() {
         recordId: String(log.record_id),
         performedBy: log.perform_by,
         description: log.description,
-        timestamp: new Date(log.date_timestamp).toLocaleString(),
+        timestamp: new Date(log.date_timestamp).toLocaleString('en-US', {
+          year: 'numeric',
+          month: '2-digit',
+          day: '2-digit',
+          hour: '2-digit',
+          minute: '2-digit',
+          second: '2-digit',
+          hour12: true,
+        }),
       }));
 
       console.log('Transformed logs:', transformedLogs);
@@ -546,6 +554,15 @@ export default function SettingsScreen() {
   };
 
   async function toggleService(id: string) {
+    // Optimistic update - toggle the status immediately in the UI
+    setServices((prevServices) =>
+      prevServices.map((service) =>
+        service.id === id
+          ? { ...service, status: service.status === 'on' ? 'off' : 'on' }
+          : service
+      )
+    );
+
     try {
       // Construct URL with fallback (in case API_ENDPOINTS is cached)
       let url;
@@ -572,10 +589,18 @@ export default function SettingsScreen() {
       });
 
       if (!response.ok) {
+        // If the API call fails, revert the optimistic update
+        setServices((prevServices) =>
+          prevServices.map((service) =>
+            service.id === id
+              ? { ...service, status: service.status === 'on' ? 'off' : 'on' }
+              : service
+          )
+        );
         throw new Error('Failed to toggle service status');
       }
 
-      fetchServices();
+      // Refresh audit logs in the background (without showing loading)
       fetchAuditLogs();
     } catch (error) {
       console.error('Error toggling service:', error);
