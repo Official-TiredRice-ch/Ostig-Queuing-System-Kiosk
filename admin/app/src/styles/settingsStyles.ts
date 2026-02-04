@@ -408,6 +408,24 @@ export const settingsStyles = StyleSheet.create({
     fontWeight: '600',
     paddingHorizontal: 4,
   },
+  modalForm: {
+    gap: 12,
+  },
+  modalField: {
+    gap: 8,
+  },
+  modalLabel: {
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  modalInput: {
+    borderWidth: 1,
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 14,
+    backgroundColor: '#00000008',
+  },
 });
 
 export const modalStyles = StyleSheet.create({

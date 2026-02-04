@@ -1,11 +1,10 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, StyleSheet, Switch, TextInput, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Alert, Modal, Pressable, ScrollView, Switch, TextInput, View, useWindowDimensions } from 'react-native';
 
-import { settingsStyles as styles } from '@/app/src/styles/settingsStyles';
-import { modalStyles } from '@/app/src/styles/settingsStyles';
+import { modalStyles, settingsStyles as styles } from '@/app/src/styles/settingsStyles';
 import CreateAdminModal from '@/components/CreateAdminModal';
-import CreateTellerModal from '@/components/CreateTellerModal';
 import CreateServicesModal from '@/components/CreateServicesModal';
+import CreateTellerModal from '@/components/CreateTellerModal';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { API_ENDPOINTS } from '@/config/api';
@@ -197,6 +196,12 @@ export default function SettingsScreen() {
   const [isDeleteModalVisible, setIsDeleteModalVisible] = useState(false);
   const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isDeleteTellerModalVisible, setIsDeleteTellerModalVisible] = useState(false);
+  const [deleteTellerTargetId, setDeleteTellerTargetId] = useState<string | null>(null);
+  const [isDeletingTeller, setIsDeletingTeller] = useState(false);
+  const [isDeleteServiceModalVisible, setIsDeleteServiceModalVisible] = useState(false);
+  const [deleteServiceTargetId, setDeleteServiceTargetId] = useState<string | null>(null);
+  const [isDeletingService, setIsDeletingService] = useState(false);
   const [dialog, setDialog] = useState<{ visible: boolean; title: string; message: string }>({
     visible: false,
     title: '',
@@ -374,9 +379,22 @@ export default function SettingsScreen() {
   const [currentTellerPage, setCurrentTellerPage] = useState(1);
   const tellersPerPage = 5;
 
+  const [tellerEditModalVisible, setTellerEditModalVisible] = useState(false);
+  const [editingTellerId, setEditingTellerId] = useState<string | null>(null);
+  const [editingTellerName, setEditingTellerName] = useState('');
+  const [savingTeller, setSavingTeller] = useState(false);
+
   const [services, setServices] = useState<ServiceRow[]>([]);
   const [loadingServices, setLoadingServices] = useState(true);
   const [servicesModalVisible, setServicesModalVisible] = useState(false);
+
+  const [serviceEditModalVisible, setServiceEditModalVisible] = useState(false);
+  const [editingServiceId, setEditingServiceId] = useState<string | null>(null);
+  const [editingServiceName, setEditingServiceName] = useState('');
+  const [editingServiceShortName, setEditingServiceShortName] = useState('');
+  const [editingServiceReg, setEditingServiceReg] = useState('');
+  const [editingServicePrio, setEditingServicePrio] = useState('');
+  const [savingService, setSavingService] = useState(false);
 
   const [voiceRate, setVoiceRate] = useState(31);
   const [voicePitch, setVoicePitch] = useState(50);
@@ -487,16 +505,83 @@ export default function SettingsScreen() {
   }
 
   function editTeller(id: string) {
-    window.alert('Edit Feature\n\nEdit functionality coming soon! For now, you can delete and recreate the teller account.');
+    const target = tellers.find((t) => t.id === id);
+    setEditingTellerId(id);
+    setEditingTellerName(target?.name ?? '');
+    setTellerEditModalVisible(true);
   }
 
-  async function deleteTeller(id: string) {
-    const confirmed = window.confirm('Are you sure you want to delete this teller account?');
-    
-    if (!confirmed) return;
+  async function saveTellerEdit() {
+    if (!editingTellerId) return;
+
+    const nextName = editingTellerName.trim();
+    if (!nextName) {
+      setDialog({ visible: true, title: 'Validation', message: 'Teller name is required.' });
+      return;
+    }
+
+    const prevTellers = tellers;
+    setTellers((prev) => prev.map((t) => (t.id === editingTellerId ? { ...t, name: nextName } : t)));
 
     try {
-      const response = await fetch(API_ENDPOINTS.TELLER_DELETE(id), {
+      setSavingTeller(true);
+
+      let url: string | undefined;
+      try {
+        url = typeof (API_ENDPOINTS as any).TELLER_UPDATE === 'function' ? (API_ENDPOINTS as any).TELLER_UPDATE(editingTellerId) : (API_ENDPOINTS as any).TELLER_UPDATE;
+      } catch {
+        url = undefined;
+      }
+
+      if (!url || String(url).includes('undefined')) {
+        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        const baseUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' ? `http://${hostname}:3000` : 'http://localhost:3000';
+        url = `${baseUrl}/api/teller/${editingTellerId}`;
+      }
+
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ teller_name: nextName }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update teller');
+      }
+
+      setTellerEditModalVisible(false);
+      setEditingTellerId(null);
+      setEditingTellerName('');
+      setDialog({ visible: true, title: 'Success', message: 'Teller updated successfully.' });
+      fetchTellers();
+      fetchAuditLogs();
+    } catch (e) {
+      console.error('Error updating teller:', e);
+      setTellers(prevTellers);
+      setDialog({ visible: true, title: 'Error', message: 'Failed to update teller.' });
+    } finally {
+      setSavingTeller(false);
+    }
+  }
+
+  function closeTellerEditModal() {
+    if (savingTeller) return;
+    setTellerEditModalVisible(false);
+    setEditingTellerId(null);
+    setEditingTellerName('');
+  }
+
+  function deleteTeller(id: string) {
+    setDeleteTellerTargetId(id);
+    setIsDeleteTellerModalVisible(true);
+  }
+
+  async function confirmDeleteTeller() {
+    if (!deleteTellerTargetId) return;
+
+    try {
+      setIsDeletingTeller(true);
+      const response = await fetch(API_ENDPOINTS.TELLER_DELETE(deleteTellerTargetId), {
         method: 'DELETE',
       });
 
@@ -504,12 +589,17 @@ export default function SettingsScreen() {
         throw new Error('Failed to delete teller account');
       }
 
-      window.alert('Teller account deleted successfully');
-      fetchTellers(); // Refresh the list
-      fetchAuditLogs(); // Refresh audit logs
+      setIsDeleteTellerModalVisible(false);
+      setDeleteTellerTargetId(null);
+      setDialog({ visible: true, title: 'Success', message: 'Teller account deleted successfully.' });
+      fetchTellers();
+      fetchAuditLogs();
     } catch (error) {
       console.error('Error deleting teller:', error);
-      window.alert('Failed to delete teller account');
+      setIsDeleteTellerModalVisible(false);
+      setDialog({ visible: true, title: 'Error', message: 'Failed to delete teller account.' });
+    } finally {
+      setIsDeletingTeller(false);
     }
   }
 
@@ -608,33 +698,17 @@ export default function SettingsScreen() {
     }
   }
 
-  async function deleteService(id: string) {
-    const confirmed = window.confirm('Are you sure you want to delete this service?');
-    
-    if (!confirmed) return;
+  function deleteService(id: string) {
+    setDeleteServiceTargetId(id);
+    setIsDeleteServiceModalVisible(true);
+  }
+
+  async function confirmDeleteService() {
+    if (!deleteServiceTargetId) return;
 
     try {
-      // Construct URL with fallback (in case API_ENDPOINTS is cached)
-      let url;
-      try {
-        url = typeof API_ENDPOINTS.SERVICES_DELETE === 'function' 
-          ? API_ENDPOINTS.SERVICES_DELETE(id) 
-          : undefined;
-      } catch (e) {
-        console.warn('API_ENDPOINTS.SERVICES_DELETE not available, using fallback');
-        url = undefined;
-      }
-      
-      if (!url || url.includes('undefined')) {
-        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
-        const baseUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' 
-          ? `http://${hostname}:3000` 
-          : 'http://localhost:3000';
-        url = `${baseUrl}/api/services/${id}`;
-        console.warn('⚠️ Using fallback URL for delete:', url);
-      }
-      
-      const response = await fetch(url, {
+      setIsDeletingService(true);
+      const response = await fetch(API_ENDPOINTS.SERVICES_DELETE(deleteServiceTargetId), {
         method: 'DELETE',
       });
 
@@ -642,12 +716,17 @@ export default function SettingsScreen() {
         throw new Error('Failed to delete service');
       }
 
-      window.alert('Service deleted successfully');
+      setIsDeleteServiceModalVisible(false);
+      setDeleteServiceTargetId(null);
+      setDialog({ visible: true, title: 'Success', message: 'Service deleted successfully.' });
       fetchServices();
       fetchAuditLogs();
     } catch (error) {
       console.error('Error deleting service:', error);
-      window.alert('Failed to delete service');
+      setIsDeleteServiceModalVisible(false);
+      setDialog({ visible: true, title: 'Error', message: 'Failed to delete service.' });
+    } finally {
+      setIsDeletingService(false);
     }
   }
 
@@ -659,6 +738,91 @@ export default function SettingsScreen() {
   function handleServicesModalSuccess() {
     fetchServices();
     fetchAuditLogs();
+  }
+
+  function editService(service: ServiceRow) {
+    setEditingServiceId(service.id);
+    setEditingServiceName(service.service_name ?? '');
+    setEditingServiceShortName(service.short_Name ?? '');
+    setEditingServiceReg(service.reg ?? '');
+    setEditingServicePrio(service.prio ?? '');
+    setServiceEditModalVisible(true);
+  }
+
+  function closeServiceEditModal() {
+    if (savingService) return;
+    setServiceEditModalVisible(false);
+    setEditingServiceId(null);
+    setEditingServiceName('');
+    setEditingServiceShortName('');
+    setEditingServiceReg('');
+    setEditingServicePrio('');
+  }
+
+  async function saveServiceEdit() {
+    if (!editingServiceId) return;
+
+    const nextServiceName = editingServiceName.trim();
+    const nextShortName = editingServiceShortName.trim();
+    const nextReg = editingServiceReg.trim();
+    const nextPrio = editingServicePrio.trim();
+
+    if (!nextServiceName || !nextShortName || !nextReg || !nextPrio) {
+      setDialog({ visible: true, title: 'Validation', message: 'Please fill out all fields.' });
+      return;
+    }
+
+    const prevServices = services;
+    setServices((prev) =>
+      prev.map((s) =>
+        s.id === editingServiceId
+          ? { ...s, service_name: nextServiceName, short_Name: nextShortName, reg: nextReg, prio: nextPrio }
+          : s
+      )
+    );
+
+    try {
+      setSavingService(true);
+
+      let url: string | undefined;
+      try {
+        url = typeof (API_ENDPOINTS as any).SERVICES_UPDATE === 'function' ? (API_ENDPOINTS as any).SERVICES_UPDATE(editingServiceId) : undefined;
+      } catch {
+        url = undefined;
+      }
+
+      if (!url || String(url).includes('undefined')) {
+        const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost';
+        const baseUrl = hostname !== 'localhost' && hostname !== '127.0.0.1' ? `http://${hostname}:3000` : 'http://localhost:3000';
+        url = `${baseUrl}/api/services/${editingServiceId}`;
+      }
+
+      const response = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          service_name: nextServiceName,
+          short_Name: nextShortName,
+          reg: nextReg,
+          prio: nextPrio,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to update service');
+      }
+
+      closeServiceEditModal();
+      setDialog({ visible: true, title: 'Success', message: 'Service updated successfully.' });
+      fetchServices();
+      fetchAuditLogs();
+    } catch (e) {
+      console.error('Error updating service:', e);
+      setServices(prevServices);
+      setDialog({ visible: true, title: 'Error', message: 'Failed to update service.' });
+    } finally {
+      setSavingService(false);
+    }
   }
 
   return (
@@ -721,8 +885,8 @@ export default function SettingsScreen() {
                       <ThemedText style={[styles.th, { width: 52 }]}>Req</ThemedText>
                       <ThemedText style={[styles.th, { width: 72 }]}>Prio</ThemedText>
                       <ThemedText style={[styles.th, { flex: 1.2 }]}>Short Name</ThemedText>
-                      <ThemedText style={[styles.th, { width: 68, textAlign: 'center' }]}>Status</ThemedText>
-                      <ThemedText style={[styles.th, { width: 150, textAlign: 'center' }]}>Actions</ThemedText>
+                      <ThemedText style={[styles.th, { width: 210, textAlign: 'center' }]}>Status</ThemedText>
+                      <ThemedText style={[styles.th, { width: 180, textAlign: 'center' }]}>Actions</ThemedText>
                     </View>
 
                     {services.map((s) => (
@@ -735,13 +899,14 @@ export default function SettingsScreen() {
                         <ThemedText style={[styles.td, { flex: 1.2 }]} numberOfLines={1}>
                           {s.short_Name}
                         </ThemedText>
-                        <View style={[styles.tableSwitchCell, { width: 68 }]}>
+                        <View style={[styles.tableSwitchCell, { width: 210 }]}>
                           <Switch 
                             value={s.status === 'on'} 
                             onValueChange={() => toggleService(s.id)} 
                           />
                         </View>
-                        <View style={[styles.rowActions, { width: 150, justifyContent: 'center' }]}>
+                        <View style={[styles.rowActions, { width: 180, justifyContent: 'center' }]}>
+                          <ActionButton label="Edit" tone="neutral" onPress={() => editService(s)} />
                           <ActionButton label="Delete" tone="danger" onPress={() => deleteService(s.id)} />
                         </View>
                       </View>
@@ -1323,6 +1488,270 @@ export default function SettingsScreen() {
                   <ActivityIndicator color="#FFFFFF" size="small" />
                 ) : (
                   <ThemedText style={modalStyles.modalBtnDangerText}>Delete</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delete Teller Modal */}
+      <Modal
+        visible={isDeleteTellerModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => (isDeletingTeller ? undefined : setIsDeleteTellerModalVisible(false))}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}> 
+          <Pressable
+            style={modalStyles.overlayPress}
+            onPress={() => {
+              if (!isDeletingTeller) setIsDeleteTellerModalVisible(false);
+            }}
+          />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}> 
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Delete teller account?</ThemedText>
+              <Pressable
+                onPress={() => {
+                  if (!isDeletingTeller) setIsDeleteTellerModalVisible(false);
+                }}
+                style={modalStyles.closeButton}
+                disabled={isDeletingTeller}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={modalStyles.modalBody}>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>This action cannot be undone.</ThemedText>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted, marginTop: 6 }]} numberOfLines={2}>
+                {(() => {
+                  const target = tellers.find((t) => t.id === deleteTellerTargetId);
+                  return target?.name ? `Selected: ${target.name}` : 'Selected: (unknown)';
+                })()}
+              </ThemedText>
+            </View>
+
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={() => setIsDeleteTellerModalVisible(false)}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
+                disabled={isDeletingTeller}>
+                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmDeleteTeller}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnDanger, isDeletingTeller ? { opacity: 0.75 } : undefined]}
+                disabled={isDeletingTeller}>
+                {isDeletingTeller ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText style={modalStyles.modalBtnDangerText}>Delete</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Delete Service Modal */}
+      <Modal
+        visible={isDeleteServiceModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={() => (isDeletingService ? undefined : setIsDeleteServiceModalVisible(false))}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}> 
+          <Pressable
+            style={modalStyles.overlayPress}
+            onPress={() => {
+              if (!isDeletingService) setIsDeleteServiceModalVisible(false);
+            }}
+          />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}> 
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Delete service?</ThemedText>
+              <Pressable
+                onPress={() => {
+                  if (!isDeletingService) setIsDeleteServiceModalVisible(false);
+                }}
+                style={modalStyles.closeButton}
+                disabled={isDeletingService}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={modalStyles.modalBody}>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted }]}>This action cannot be undone.</ThemedText>
+              <ThemedText style={[modalStyles.modalText, { color: palette.muted, marginTop: 6 }]} numberOfLines={2}>
+                {(() => {
+                  const target = services.find((s) => s.id === deleteServiceTargetId);
+                  return target?.service_name ? `Selected: ${target.service_name}` : 'Selected: (unknown)';
+                })()}
+              </ThemedText>
+            </View>
+
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={() => setIsDeleteServiceModalVisible(false)}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
+                disabled={isDeletingService}>
+                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={confirmDeleteService}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnDanger, isDeletingService ? { opacity: 0.75 } : undefined]}
+                disabled={isDeletingService}>
+                {isDeletingService ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText style={modalStyles.modalBtnDangerText}>Delete</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Teller Modal */}
+      <Modal
+        visible={tellerEditModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeTellerEditModal}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
+          <Pressable style={modalStyles.overlayPress} onPress={closeTellerEditModal} />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Edit Teller</ThemedText>
+              <Pressable onPress={closeTellerEditModal} style={modalStyles.closeButton} disabled={savingTeller}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={modalStyles.modalBody}>
+              <View style={styles.modalForm}>
+                <View style={styles.modalField}>
+                  <ThemedText style={[styles.modalLabel, { color: palette.ink }]}>Teller Name</ThemedText>
+                  <TextInput
+                    value={editingTellerName}
+                    onChangeText={setEditingTellerName}
+                    style={[styles.modalInput, { borderColor: palette.border, color: palette.ink }]}
+                    placeholder="e.g., TELLER 1"
+                    placeholderTextColor={palette.muted}
+                    editable={!savingTeller}
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={closeTellerEditModal}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
+                disabled={savingTeller}>
+                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={saveTellerEdit}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnPrimary, savingTeller ? { opacity: 0.8 } : undefined]}
+                disabled={savingTeller}>
+                {savingTeller ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText style={modalStyles.modalBtnPrimaryText}>Save</ThemedText>
+                )}
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* Edit Service Modal */}
+      <Modal
+        visible={serviceEditModalVisible}
+        transparent
+        animationType="fade"
+        onRequestClose={closeServiceEditModal}>
+        <View style={[modalStyles.overlay, { backgroundColor: palette.overlay }]}>
+          <Pressable style={modalStyles.overlayPress} onPress={closeServiceEditModal} />
+          <View style={[modalStyles.modal, { backgroundColor: palette.card, borderColor: palette.border }]}>
+            <View style={modalStyles.modalHeader}>
+              <ThemedText style={[modalStyles.modalTitle, { color: palette.ink }]}>Edit Service</ThemedText>
+              <Pressable onPress={closeServiceEditModal} style={modalStyles.closeButton} disabled={savingService}>
+                <ThemedText style={[modalStyles.closeButtonText, { color: palette.ink }]}>✕</ThemedText>
+              </Pressable>
+            </View>
+
+            <View style={modalStyles.modalBody}>
+              <View style={styles.modalForm}>
+                <View style={styles.modalField}>
+                  <ThemedText style={[styles.modalLabel, { color: palette.ink }]}>Service Name</ThemedText>
+                  <TextInput
+                    value={editingServiceName}
+                    onChangeText={setEditingServiceName}
+                    style={[styles.modalInput, { borderColor: palette.border, color: palette.ink }]}
+                    placeholder="e.g., TELLER"
+                    placeholderTextColor={palette.muted}
+                    editable={!savingService}
+                  />
+                </View>
+
+                <View style={styles.modalField}>
+                  <ThemedText style={[styles.modalLabel, { color: palette.ink }]}>Short Name</ThemedText>
+                  <TextInput
+                    value={editingServiceShortName}
+                    onChangeText={setEditingServiceShortName}
+                    style={[styles.modalInput, { borderColor: palette.border, color: palette.ink }]}
+                    placeholder="e.g., Teller"
+                    placeholderTextColor={palette.muted}
+                    editable={!savingService}
+                  />
+                </View>
+
+                <View style={styles.modalField}>
+                  <ThemedText style={[styles.modalLabel, { color: palette.ink }]}>Req (Reg)</ThemedText>
+                  <TextInput
+                    value={editingServiceReg}
+                    onChangeText={setEditingServiceReg}
+                    style={[styles.modalInput, { borderColor: palette.border, color: palette.ink }]}
+                    placeholder="e.g., T"
+                    placeholderTextColor={palette.muted}
+                    editable={!savingService}
+                  />
+                </View>
+
+                <View style={styles.modalField}>
+                  <ThemedText style={[styles.modalLabel, { color: palette.ink }]}>Prio</ThemedText>
+                  <TextInput
+                    value={editingServicePrio}
+                    onChangeText={setEditingServicePrio}
+                    style={[styles.modalInput, { borderColor: palette.border, color: palette.ink }]}
+                    placeholder="e.g., RPTEL"
+                    placeholderTextColor={palette.muted}
+                    editable={!savingService}
+                  />
+                </View>
+              </View>
+            </View>
+
+            <View style={modalStyles.modalFooter}>
+              <Pressable
+                onPress={closeServiceEditModal}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnCancel, { borderColor: palette.border }]}
+                disabled={savingService}>
+                <ThemedText style={[modalStyles.modalBtnCancelText, { color: palette.ink }]}>Cancel</ThemedText>
+              </Pressable>
+
+              <Pressable
+                onPress={saveServiceEdit}
+                style={[modalStyles.modalBtn, modalStyles.modalBtnPrimary, savingService ? { opacity: 0.8 } : undefined]}
+                disabled={savingService}>
+                {savingService ? (
+                  <ActivityIndicator color="#FFFFFF" size="small" />
+                ) : (
+                  <ThemedText style={modalStyles.modalBtnPrimaryText}>Save</ThemedText>
                 )}
               </Pressable>
             </View>

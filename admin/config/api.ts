@@ -32,6 +32,19 @@ export const API_ENDPOINTS = {
   ADMIN_CREATE: `${API_BASE_URL}/api/admin`,
   ADMIN_UPDATE: (id: string) => `${API_BASE_URL}/api/admin/${id}`,
   ADMIN_DELETE: (id: string) => `${API_BASE_URL}/api/admin/${id}`,
+
+  AUDIT_LOGS: `${API_BASE_URL}/api/audit-logs`,
+
+  TELLER_LIST: `${API_BASE_URL}/api/teller`,
+  TELLER_CREATE: `${API_BASE_URL}/api/teller`,
+  TELLER_UPDATE: (id: string) => `${API_BASE_URL}/api/teller/${id}`,
+  TELLER_DELETE: (id: string) => `${API_BASE_URL}/api/teller/${id}`,
+
+  SERVICES_LIST: `${API_BASE_URL}/api/services`,
+  SERVICES_CREATE: `${API_BASE_URL}/api/services`,
+  SERVICES_UPDATE: (id: string) => `${API_BASE_URL}/api/services/${id}`,
+  SERVICES_DELETE: (id: string) => `${API_BASE_URL}/api/services/${id}`,
+  SERVICES_TOGGLE: (id: string) => `${API_BASE_URL}/api/services/${id}/toggle`,
 };
 
 console.log('API Base URL:', API_BASE_URL);

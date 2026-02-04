@@ -1,19 +1,19 @@
+import { ThemedText } from '@/components/themed-text';
+import { API_ENDPOINTS } from '@/config/api';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import React, { useState } from 'react';
 import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  ActivityIndicator,
-  ScrollView,
-  Alert,
-  useWindowDimensions,
+    ActivityIndicator,
+    Alert,
+    Modal,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    useWindowDimensions,
+    View,
 } from 'react-native';
-import { ThemedText } from '@/components/themed-text';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
-import { API_ENDPOINTS } from '@/config/api';
 
 interface CreateServicesModalProps {
   visible: boolean;
@@ -149,7 +149,7 @@ export default function CreateServicesModal({ visible, onClose, onSuccess }: Cre
       
       // Show success message
       setTimeout(() => {
-        window.alert('Success\n\nService created successfully!');
+        Alert.alert('Success', 'Service created successfully!');
       }, 300);
     } catch (error) {
       console.error('Error creating service:', error);

@@ -1,19 +1,20 @@
+import { ThemedText } from '@/components/themed-text';
+import { API_ENDPOINTS } from '@/config/api';
+import { Colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
+import { Ionicons } from '@expo/vector-icons';
 import React, { useState } from 'react';
 import {
-  Modal,
-  Pressable,
-  StyleSheet,
-  TextInput,
-  View,
-  ActivityIndicator,
-  ScrollView,
-  useWindowDimensions,
+    ActivityIndicator,
+    Alert,
+    Modal,
+    Pressable,
+    ScrollView,
+    StyleSheet,
+    TextInput,
+    useWindowDimensions,
+    View,
 } from 'react-native';
-import { Ionicons } from '@expo/vector-icons';
-import { ThemedText } from '@/components/themed-text';
-import { useColorScheme } from '@/hooks/use-color-scheme';
-import { Colors } from '@/constants/theme';
-import { API_ENDPOINTS } from '@/config/api';
 
 interface CreateTellerModalProps {
   visible: boolean;
@@ -163,7 +164,7 @@ export default function CreateTellerModal({ visible, onClose, onSuccess }: Creat
       
       // Show success message after modal is closed
       setTimeout(() => {
-        window.alert('Success\n\nTeller account created successfully!');
+        Alert.alert('Success', 'Teller account created successfully!');
       }, 300);
     } catch (error) {
       console.error('Error creating teller:', error);
