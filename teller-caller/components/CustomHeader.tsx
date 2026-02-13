@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -13,8 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
-import { router } from 'expo-router';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '../contexts/AuthContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -87,6 +86,7 @@ interface CustomHeaderProps {
 
 export default function CustomHeader({ title, counter = 1 }: CustomHeaderProps) {
   const [showDropdown, setShowDropdown] = useState(false);
+  const { teller, logout } = useAuth();
 
   const handleLogout = async () => {
     Alert.alert(
@@ -101,26 +101,8 @@ export default function CustomHeader({ title, counter = 1 }: CustomHeaderProps) 
           text: 'Logout',
           style: 'destructive',
           onPress: async () => {
-            try {
-              // Clear all stored authentication data and sessions
-              await AsyncStorage.multiRemove([
-                'userToken',
-                'userId',
-                'username',
-                'sessionId',
-                'authData',
-                'tellerData',
-                'loginTime'
-              ]);
-              
-              setShowDropdown(false);
-              router.replace('/login');
-            } catch (error) {
-              console.error('Error during logout:', error);
-              // Still navigate to login even if clearing storage fails
-              setShowDropdown(false);
-              router.replace('/login');
-            }
+            setShowDropdown(false);
+            await logout();
           },
         },
       ]
@@ -144,7 +126,7 @@ export default function CustomHeader({ title, counter = 1 }: CustomHeaderProps) 
               </View>
             </TouchableOpacity>
             <View>
-              <Text style={styles.headerTitle}>teller</Text>
+              <Text style={styles.headerTitle}>{teller?.name || 'Teller'}</Text>
               <Text style={styles.headerSubtitle}>Counter {counter}</Text>
             </View>
           </View>

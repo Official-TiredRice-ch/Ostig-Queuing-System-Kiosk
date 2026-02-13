@@ -13,11 +13,15 @@ import {
   TouchableWithoutFeedback,
   Keyboard,
   SafeAreaView,
+  Modal,
 } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { StatusBar } from 'expo-status-bar';
 import * as NavigationBar from 'expo-navigation-bar';
+import { tellerAPI } from '../config/api';
+import { useAuth } from '../contexts/AuthContext';
+import ConnectionTroubleshoot from '../components/ConnectionTroubleshoot';
 
 const { width, height } = Dimensions.get('window');
 
@@ -32,6 +36,9 @@ export default function LoginScreen() {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [showTroubleshoot, setShowTroubleshoot] = useState(false);
+  const { login, isAuthenticated } = useAuth();
 
   // Ensure navigation bar stays hidden
   useEffect(() => {
@@ -39,7 +46,13 @@ export default function LoginScreen() {
       NavigationBar.setVisibilityAsync('hidden');
     }
   }, []);
-  const [loading, setLoading] = useState(false);
+
+  // Redirect if already authenticated
+  useEffect(() => {
+    if (isAuthenticated) {
+      router.replace('/(tabs)');
+    }
+  }, [isAuthenticated]);
 
   const handleLogin = async () => {
     if (!username.trim() || !password.trim()) {
@@ -50,18 +63,45 @@ export default function LoginScreen() {
     setLoading(true);
     
     try {
-      // TODO: Replace with actual API call
-      // For now, simulate login
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      // Call the backend API for teller login
+      const response = await tellerAPI.login(username.trim(), password);
       
-      // Mock validation - replace with real authentication
-      if (username === 'caller' && password === 'caller123') {
+      if (response.success) {
+        // Use auth context to handle login
+        await login(response.teller);
+        
+        // Navigate to dashboard
         router.replace('/(tabs)');
       } else {
-        Alert.alert('Error', 'Invalid credentials');
+        Alert.alert('Error', response.message || 'Login failed');
       }
     } catch (error) {
-      Alert.alert('Error', 'Login failed. Please try again.');
+      console.error('Login error:', error);
+      
+      // Handle specific error messages
+      if (error instanceof Error) {
+        if (error.message.includes('Invalid credentials')) {
+          Alert.alert('Log In Failed', 'Invalid username or password');
+        } else if (error.message.includes('Account is not active')) {
+          Alert.alert('Log In Failed', 'Your account is not active. Please contact an administrator.');
+        } else if (error.message.includes('Unable to connect to server') || error.message.includes('Network request failed')) {
+          Alert.alert(
+            'Connection Failed',
+            'Unable to connect to the backend server. Would you like to troubleshoot the connection?',
+            [
+              { text: 'Cancel', style: 'cancel' },
+              { 
+                text: 'Troubleshoot', 
+                onPress: () => setShowTroubleshoot(true)
+              },
+            ]
+          );
+        } else {
+          Alert.alert('Error', error.message);
+        }
+      } else {
+        Alert.alert('Error', 'Login failed. Please try again.');
+      }
     } finally {
       setLoading(false);
     }
@@ -155,11 +195,22 @@ export default function LoginScreen() {
                       </Text>
                     </TouchableOpacity>
 
+                    {/* Connection Troubleshoot Button */}
+                    <TouchableOpacity
+                      style={styles.troubleshootButton}
+                      onPress={() => setShowTroubleshoot(true)}
+                    >
+                      <Ionicons name="settings-outline" size={wp(4)} color="#6b7280" />
+                      <Text style={styles.troubleshootButtonText}>
+                        Connection Issues?
+                      </Text>
+                    </TouchableOpacity>
+
                     {/* Demo Credentials */}
                     <View style={styles.demoContainer}>
-                      <Text style={styles.demoTitle}>Demo Credentials:</Text>
-                      <Text style={styles.demoText}>Username: caller</Text>
-                      <Text style={styles.demoText}>Password: caller123</Text>
+                      <Text style={styles.demoTitle}>Login with your teller account:</Text>
+                      <Text style={styles.demoText}>Use your assigned username and password</Text>
+                      <Text style={styles.demoText}>Contact admin if you need account access</Text>
                     </View>
                   </View>
                 </View>
@@ -168,6 +219,21 @@ export default function LoginScreen() {
           </KeyboardAvoidingView>
         </View>
       </TouchableWithoutFeedback>
+
+      {/* Connection Troubleshoot Modal */}
+      <Modal
+        visible={showTroubleshoot}
+        animationType="slide"
+        presentationStyle="pageSheet"
+      >
+        <ConnectionTroubleshoot
+          onConnectionFixed={() => {
+            setShowTroubleshoot(false);
+            Alert.alert('Success', 'Connection fixed! You can now try logging in again.');
+          }}
+          onCancel={() => setShowTroubleshoot(false)}
+        />
+      </Modal>
     </SafeAreaView>
   );
 }
@@ -297,5 +363,18 @@ const styles = StyleSheet.create({
     fontSize: isSmallDevice ? wp(3) : wp(2.8),
     color: '#6b7280',
     marginBottom: hp(0.3),
+  },
+  troubleshootButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: hp(1.5),
+    gap: wp(2),
+    marginTop: hp(1),
+  },
+  troubleshootButtonText: {
+    fontSize: isSmallDevice ? wp(3.2) : wp(3),
+    color: '#6b7280',
+    fontWeight: '500',
   },
 });

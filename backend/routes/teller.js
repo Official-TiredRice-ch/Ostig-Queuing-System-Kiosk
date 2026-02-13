@@ -45,6 +45,73 @@ router.get('/', async (req, res) => {
   }
 });
 
+// Teller login endpoint
+router.post('/login', async (req, res) => {
+  try {
+    const db = req.app.locals.db;
+    const { username, password } = req.body;
+
+    // Validation
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Username and password are required' });
+    }
+
+    // Find teller by username
+    const teller = await dbGet(db,
+      'SELECT id, teller_name, teller_username, teller_password, is_active FROM teller_account WHERE teller_username = ?',
+      [username]
+    );
+
+    if (!teller) {
+      logger.warn(`Login attempt with invalid username: ${username}`);
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    // Check if teller is active
+    if (teller.is_active !== 'Active') {
+      logger.warn(`Login attempt with inactive account: ${username}`);
+      return res.status(401).json({ error: 'Account is not active' });
+    }
+
+    // Verify password
+    const isPasswordValid = await bcrypt.compare(password, teller.teller_password);
+    if (!isPasswordValid) {
+      logger.warn(`Login attempt with invalid password for username: ${username}`);
+      return res.status(401).json({ error: 'Invalid credentials' });
+    }
+
+    // Log successful login to audit_logs (with Philippine time UTC+8)
+    await dbRun(db,
+      `INSERT INTO audit_logs (action_taken, table_changes, record_id, perform_by, description, date_timestamp) 
+       VALUES (?, ?, ?, ?, ?, datetime('now', '+8 hours'))`,
+      [
+        'LOGIN',
+        'teller_account',
+        teller.id,
+        teller.teller_username,
+        `Teller login: ${teller.teller_name} (${teller.teller_username})`
+      ]
+    );
+
+    logger.info(`Successful teller login: ${teller.teller_name} (${teller.teller_username})`);
+
+    // Return success response (excluding password)
+    res.json({
+      success: true,
+      message: 'Login successful',
+      teller: {
+        id: teller.id,
+        name: teller.teller_name,
+        username: teller.teller_username,
+        is_active: teller.is_active
+      }
+    });
+  } catch (error) {
+    logger.error('Error during teller login:', error);
+    res.status(500).json({ error: 'Login failed. Please try again.' });
+  }
+});
+
 // Create new teller
 router.post('/', async (req, res) => {
   try {

@@ -1,0 +1,149 @@
+// API Configuration for Teller Caller App
+
+import { autoDiscoverAPI } from '../utils/networkDiscovery';
+
+// Default backend configuration (fallback)
+const DEFAULT_IP = '192.168.1.100'; // Replace with your actual IP
+const DEFAULT_PORT = 3000;
+
+// Get the backend URL (with auto-discovery)
+let cachedBaseUrl: string | null = null;
+
+const getBackendURL = async (): Promise<string> => {
+  // Return cached URL if available
+  if (cachedBaseUrl) {
+    return cachedBaseUrl;
+  }
+
+  try {
+    // Try auto-discovery first
+    console.log('🔍 Attempting to discover backend server...');
+    const discoveredUrl = await autoDiscoverAPI();
+    
+    if (discoveredUrl) {
+      cachedBaseUrl = discoveredUrl;
+      console.log(`✅ Backend discovered at: ${discoveredUrl}`);
+      return discoveredUrl;
+    }
+  } catch (error) {
+    console.warn('Auto-discovery failed:', error);
+  }
+
+  // Fallback to default configuration
+  const fallbackUrl = `http://${DEFAULT_IP}:${DEFAULT_PORT}`;
+  console.log(`⚠️ Using fallback URL: ${fallbackUrl}`);
+  cachedBaseUrl = fallbackUrl;
+  return fallbackUrl;
+};
+
+// API Base URL (will be determined dynamically)
+export const getAPIBaseURL = async (): Promise<string> => {
+  const backendUrl = await getBackendURL();
+  return `${backendUrl}/api`;
+};
+
+// API Endpoints (dynamic)
+export const getAPIEndpoints = async () => {
+  const baseUrl = await getAPIBaseURL();
+  return {
+    TELLER_LOGIN: `${baseUrl}/teller/login`,
+    TELLER_ACCOUNTS: `${baseUrl}/teller`,
+    SERVICES: `${baseUrl}/services`,
+    QUEUE: `${baseUrl}/queue`,
+    AUDIT_LOGS: `${baseUrl}/audit-logs`,
+    HEALTH: `${await getBackendURL()}/health`,
+    DISCOVERY: `${await getBackendURL()}/api/discovery`,
+  };
+};
+
+// API Helper Functions
+export const apiRequest = async (url: string, options: RequestInit = {}) => {
+  const timeoutMs = 10000; // 10 second timeout
+  
+  const defaultOptions: RequestInit = {
+    headers: {
+      'Content-Type': 'application/json',
+      ...options.headers,
+    },
+    ...options,
+  };
+
+  try {
+    console.log(`🌐 API Request: ${options.method || 'GET'} ${url}`);
+    
+    // Create timeout promise
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      setTimeout(() => reject(new Error('Request timeout')), timeoutMs);
+    });
+    
+    // Race between fetch and timeout
+    const response = await Promise.race([
+      fetch(url, defaultOptions),
+      timeoutPromise
+    ]);
+    
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error(`❌ API Error: ${response.status} - ${data.error || 'Unknown error'}`);
+      throw new Error(data.error || `HTTP error! status: ${response.status}`);
+    }
+
+    console.log(`✅ API Success: ${options.method || 'GET'} ${url}`);
+    return data;
+  } catch (error) {
+    console.error('❌ API Request Error:', error);
+    
+    // Provide more specific error messages
+    if (error instanceof TypeError && error.message.includes('Network request failed')) {
+      throw new Error('Unable to connect to server. Please check your network connection and ensure the backend server is running.');
+    }
+    
+    throw error;
+  }
+};
+
+// Teller Authentication API
+export const tellerAPI = {
+  login: async (username: string, password: string) => {
+    const endpoints = await getAPIEndpoints();
+    return apiRequest(endpoints.TELLER_LOGIN, {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
+  // Test connection to backend
+  testConnection: async (): Promise<boolean> => {
+    try {
+      const endpoints = await getAPIEndpoints();
+      
+      // Create timeout promise
+      const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('Request timeout')), 5000);
+      });
+      
+      // Race between fetch and timeout
+      const response = await Promise.race([
+        fetch(endpoints.HEALTH, { method: 'GET' }),
+        timeoutPromise
+      ]);
+      
+      return response.ok;
+    } catch (error) {
+      return false;
+    }
+  },
+};
+
+// Reset cached URL (useful for troubleshooting)
+export const resetAPICache = () => {
+  cachedBaseUrl = null;
+  console.log('🔄 API cache reset');
+};
+
+// Manual backend URL override (for troubleshooting)
+export const setManualBackendURL = (url: string) => {
+  cachedBaseUrl = url;
+  console.log(`🔧 Manual backend URL set: ${url}`);
+};
