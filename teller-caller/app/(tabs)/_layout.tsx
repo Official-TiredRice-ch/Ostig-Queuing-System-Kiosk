@@ -6,6 +6,7 @@ import { HapticTab } from '@/components/haptic-tab';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { Colors } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import CustomHeader from '@/components/CustomHeader';
 
 export default function TabLayout() {
   const colorScheme = useColorScheme();
@@ -14,8 +15,21 @@ export default function TabLayout() {
     <Tabs
       screenOptions={{
         tabBarActiveTintColor: Colors[colorScheme ?? 'dark'].tint,
-        headerShown: false,
+        headerShown: true,
         tabBarButton: HapticTab,
+        header: ({ route }) => {
+          const getTitle = () => {
+            switch (route.name) {
+              case 'index':
+                return 'Dashboard';
+              case 'history':
+                return 'History';
+              default:
+                return 'Teller';
+            }
+          };
+          return <CustomHeader title={getTitle()} />;
+        },
       }}>
       <Tabs.Screen
         name="index"

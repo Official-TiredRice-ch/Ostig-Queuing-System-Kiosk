@@ -10,7 +10,6 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { StatusBar } from 'expo-status-bar';
 
 const { width, height } = Dimensions.get('window');
 
@@ -89,8 +88,6 @@ interface HistoryItem {
 }
 
 export default function HistoryScreen() {
-  const [counter] = React.useState(1);
-
   const [historyData] = React.useState<HistoryItem[]>([
     { id: '1', service: 'CASHIER', number: 'C3', time: '10:30 AM', status: 'completed' },
     { id: '2', service: 'OPD', number: 'O4', time: '10:15 AM', status: 'completed' },
@@ -118,25 +115,8 @@ export default function HistoryScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={['top']}>
-      <StatusBar style="dark" backgroundColor="#1e40af" />
+    <SafeAreaView style={styles.safeArea} edges={['bottom']}>
       <View style={styles.container}>
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={styles.headerLeft}>
-            <View style={styles.tellerIcon}>
-              <Text style={styles.tellerIconText}>T</Text>
-            </View>
-            <View>
-              <Text style={styles.headerTitle}>teller</Text>
-              <Text style={styles.headerSubtitle}>Counter {counter}</Text>
-            </View>
-          </View>
-          <View style={styles.headerCenter}>
-            <Text style={styles.dashboardTitle}>History</Text>
-          </View>
-        </View>
-
         {/* History List */}
         <ScrollView style={styles.historyContainer} showsVerticalScrollIndicator={false}>
           <Text style={styles.sectionTitle}>Today's Activity</Text>
@@ -177,58 +157,6 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
-  },
-  header: {
-    backgroundColor: '#1e40af',
-    paddingHorizontal: spacing(4),
-    paddingVertical: spacing(2.5),
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    minHeight: hp(8),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.15,
-    shadowRadius: 8,
-    elevation: 6,
-  },
-  headerLeft: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    flex: 1,
-  },
-  tellerIcon: {
-    width: adaptiveSize(wp(8), wp(9), wp(10), wp(11), wp(8)),
-    height: adaptiveSize(wp(8), wp(9), wp(10), wp(11), wp(8)),
-    backgroundColor: '#3b82f6',
-    borderRadius: spacing(2),
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: spacing(3),
-  },
-  tellerIconText: {
-    color: '#fff',
-    fontSize: fontSize(wp(4.5)),
-    fontWeight: 'bold',
-  },
-  headerTitle: {
-    color: '#fff',
-    fontSize: fontSize(wp(4)),
-    fontWeight: 'bold',
-  },
-  headerSubtitle: {
-    color: '#9ca3af',
-    fontSize: fontSize(wp(2.8)),
-    marginTop: hp(0.2),
-  },
-  headerCenter: {
-    flex: 1,
-    alignItems: 'center',
-  },
-  dashboardTitle: {
-    color: '#fff',
-    fontSize: fontSize(wp(4.5)),
-    fontWeight: 'bold',
   },
   historyContainer: {
     flex: 1,
