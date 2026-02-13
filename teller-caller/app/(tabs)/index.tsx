@@ -4,390 +4,690 @@ import {
   Text,
   StyleSheet,
   TouchableOpacity,
-  ScrollView,
   Dimensions,
   Alert,
+  PixelRatio,
+  Platform,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
-import { router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
+import * as NavigationBar from 'expo-navigation-bar';
+
+// Import components
+import ServicesComponent from '../../components/services';
+import HeldComponent from '../../components/held';
+import ForwardedComponent from '../../components/forwarded';
+import WaitingComponent from '../../components/waiting';
 
 const { width, height } = Dimensions.get('window');
 
-// Responsive helper functions
-const wp = (percentage: number) => (width * percentage) / 100;
-const hp = (percentage: number) => (height * percentage) / 100;
-const isSmallDevice = width < 375;
-const isMediumDevice = width >= 375 && width < 414;
-const isLargeDevice = width >= 414;
+// Cross-platform responsive helper functions
+const pixelRatio = PixelRatio.get();
+const fontScale = PixelRatio.getFontScale();
 
-interface QueueItem {
-  id: number;
-  number: string;
-  service: string;
-  status: 'waiting' | 'serving' | 'completed';
-  timestamp: string;
+// Normalize function for consistent sizing across devices and platforms
+const normalize = (size: number) => {
+  const scale = width / 320;
+  const newSize = size * scale;
+  
+  if (pixelRatio >= 3.5) {
+    return Math.round(newSize * 0.95);
+  } else if (pixelRatio >= 3) {
+    return Math.round(newSize * 0.98);
+  } else if (pixelRatio >= 2) {
+    return Math.round(newSize);
+  } else {
+    return Math.round(newSize * 1.05);
+  }
+};
+
+// Font size normalization
+const normalizeFont = (size: number) => {
+  const normalized = normalize(size);
+  const scaledSize = normalized * Math.min(fontScale, 1.3);
+  return Math.round(scaledSize);
+};
+
+// Universal responsive functions
+const wp = (percentage: number) => normalize((width * percentage) / 100);
+const hp = (percentage: number) => normalize((height * percentage) / 100);
+
+// Device categorization
+const isVerySmallDevice = width < 320;
+const isSmallDevice = width >= 320 && width < 375;
+const isMediumDevice = width >= 375 && width < 414;
+const isLargeDevice = width >= 414 && width < 480;
+const isTablet = width >= 480;
+
+// Platform-specific considerations
+const isAndroid = Platform.OS === 'android';
+
+// Adaptive sizing
+const adaptiveSize = (verySmall: number, small: number, medium: number, large: number, tablet: number) => {
+  if (isVerySmallDevice) return normalize(verySmall);
+  if (isSmallDevice) return normalize(small);
+  if (isMediumDevice) return normalize(medium);
+  if (isLargeDevice) return normalize(large);
+  return normalize(tablet);
+};
+
+const fontSize = (base: number) => {
+  const size = adaptiveSize(base * 0.8, base * 0.9, base, base * 1.1, base * 1.2);
+  return normalizeFont(size);
+};
+
+const spacing = (base: number) => {
+  const size = adaptiveSize(base * 0.7, base * 0.8, base, base * 1.1, base * 1.3);
+  return isAndroid ? normalize(size * 1.05) : normalize(size);
+};
+
+const minTouchTarget = isAndroid ? normalize(48) : normalize(44);
+
+interface ServiceData {
+  name: string;
+  last: string;
+  regCount: number;
+  priCount: number;
 }
 
+interface CustomerData {
+  id: string;
+  number: string;
+  service: string;
+  waitTime: string;
+}
+
+interface HeldCustomer {
+  id: string;
+  number: string;
+  service: string;
+  waitTime: string;
+}
+
+type ViewMode = 'services' | 'held' | 'forwarded' | 'waiting';
+
 export default function HomeScreen() {
-  const [currentNumber, setCurrentNumber] = useState('001');
-  const [counter, setCounter] = useState(1);
-  const [queue, setQueue] = useState<QueueItem[]>([
-    { id: 1, number: '001', service: 'CASHIER', status: 'serving', timestamp: '10:30 AM' },
-    { id: 2, number: '002', service: 'CASHIER', status: 'waiting', timestamp: '10:32 AM' },
-    { id: 3, number: '003', service: 'CASHIER', status: 'waiting', timestamp: '10:35 AM' },
+  const [counter] = useState(1);
+  const [held] = useState(2);
+  const [forwarded] = useState(1);
+  const [waiting] = useState(4);
+  const [isStarted, setIsStarted] = useState(false);
+  const [duration] = useState('00:00');
+  const [currentView, setCurrentView] = useState<ViewMode>('services');
+
+  const [services] = useState<ServiceData[]>([
+    { name: 'CASHIER', last: 'C3', regCount: 2, priCount: 0 },
+    { name: 'LABORATORY', last: 'PL9', regCount: 0, priCount: 0 },
+    { name: 'OPD', last: 'O4', regCount: 2, priCount: 0 },
   ]);
 
-  const handleLogout = () => {
-    Alert.alert(
-      'Logout',
-      'Are you sure you want to logout?',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Logout', style: 'destructive', onPress: () => router.replace('/login') },
-      ]
-    );
-  };
+  const [heldCustomers] = useState<CustomerData[]>([
+    { id: '1', number: 'L6', service: 'LABORATORY', waitTime: '5 min' },
+    { id: '2', number: 'O4', service: 'OPD', waitTime: '3 min' },
+  ]);
 
-  const callNext = () => {
-    const nextInQueue = queue.find(item => item.status === 'waiting');
-    if (nextInQueue) {
-      setCurrentNumber(nextInQueue.number);
-      setQueue(prev => prev.map(item => 
-        item.id === nextInQueue.id 
-          ? { ...item, status: 'serving' }
-          : item.status === 'serving' 
-            ? { ...item, status: 'completed' }
-            : item
-      ));
+  const [forwardedCustomers] = useState<CustomerData[]>([
+    { id: '1', number: 'C2', service: 'CASHIER', waitTime: '2 min' },
+  ]);
+
+  const [waitingCustomers] = useState<CustomerData[]>([
+    { id: '1', number: 'C4', service: 'CASHIER', waitTime: '1 min' },
+    { id: '2', number: 'L7', service: 'LABORATORY', waitTime: '4 min' },
+    { id: '3', number: 'O5', service: 'OPD', waitTime: '6 min' },
+    { id: '4', number: 'C5', service: 'CASHIER', waitTime: '2 min' },
+  ]);
+
+  // Ensure navigation bar stays hidden
+  useEffect(() => {
+    if (Platform.OS === 'android') {
+      NavigationBar.setVisibilityAsync('hidden');
+    }
+  }, []);
+
+  const handleStatusCardPress = (type: ViewMode) => {
+    if (currentView === type) {
+      // If already viewing this type, go back to services
+      setCurrentView('services');
+    } else {
+      // Switch to the selected view
+      setCurrentView(type);
     }
   };
 
-  const repeatCall = () => {
-    // Simulate repeat call functionality
-    Alert.alert('Calling', `Calling number ${currentNumber} again`);
+  const handleStart = () => {
+    setIsStarted(!isStarted);
+    Alert.alert(isStarted ? 'Stopped' : 'Started', `Teller service ${isStarted ? 'stopped' : 'started'}`);
+  };
+
+  const handlePause = () => {
+    Alert.alert('Paused', 'Service paused');
+  };
+
+  const handleNext = () => {
+    Alert.alert('Next', 'Calling next customer');
+  };
+
+  const handleCancel = () => {
+    Alert.alert('Cancel', 'Current call cancelled');
+  };
+
+  const handleComplete = () => {
+    Alert.alert('Complete', 'Service completed');
+  };
+
+  const handleRegularCall = (serviceName: string) => {
+    Alert.alert('Regular Call', `Calling regular customer for ${serviceName}`);
+  };
+
+  const handlePriorityCall = (serviceName: string) => {
+    Alert.alert('Priority Call', `Calling priority customer for ${serviceName}`);
+  };
+
+  const renderMainContent = () => {
+    switch (currentView) {
+      case 'held':
+        return <HeldComponent customers={heldCustomers} />;
+      case 'forwarded':
+        return <ForwardedComponent customers={forwardedCustomers} />;
+      case 'waiting':
+        return <WaitingComponent customers={waitingCustomers} />;
+      default:
+        return <ServicesComponent services={services} />;
+    }
   };
 
   return (
-    <>
-      <StatusBar style="light" backgroundColor="#1f2937" />
+    <SafeAreaView style={styles.safeArea} edges={['top']}>
+      <StatusBar style="dark" backgroundColor="#1e40af" />
       <View style={styles.container}>
-      {/* Header */}
-      <View style={styles.header}>
-        <View style={styles.headerLeft}>
-          <Text style={styles.headerTitle}>Teller Caller</Text>
-          <Text style={styles.headerSubtitle}>Counter: {counter}</Text>
-        </View>
-        <TouchableOpacity style={styles.logoutButton} onPress={handleLogout}>
-          <Ionicons name="log-out-outline" size={24} color="#fff" />
-        </TouchableOpacity>
-      </View>
-
-      {/* Current Number Display */}
-      <View style={styles.currentNumberContainer}>
-        <Text style={styles.currentNumberLabel}>Now Serving</Text>
-        <Text style={styles.currentNumber}>{currentNumber}</Text>
-        <Text style={styles.serviceType}>CASHIER</Text>
-      </View>
-
-      {/* Queue Status Cards */}
-      <View style={styles.statusContainer}>
-        <View style={[styles.statusCard, { backgroundColor: '#10b981' }]}>
-          <Text style={styles.statusNumber}>
-            {queue.filter(item => item.status === 'serving').length}
-          </Text>
-          <Text style={styles.statusLabel}>SERVING</Text>
-        </View>
-        
-        <View style={[styles.statusCard, { backgroundColor: '#f59e0b' }]}>
-          <Text style={styles.statusNumber}>
-            {queue.filter(item => item.status === 'waiting').length}
-          </Text>
-          <Text style={styles.statusLabel}>WAITING</Text>
-        </View>
-        
-        <View style={[styles.statusCard, { backgroundColor: '#3b82f6' }]}>
-          <Text style={styles.statusNumber}>
-            {queue.filter(item => item.status === 'completed').length}
-          </Text>
-          <Text style={styles.statusLabel}>COMPLETED</Text>
-        </View>
-      </View>
-
-      {/* Queue List */}
-      <View style={styles.queueContainer}>
-        <Text style={styles.queueTitle}>Queue Status</Text>
-        <ScrollView style={styles.queueList}>
-          {queue.map((item) => (
-            <View key={item.id} style={[
-              styles.queueItem,
-              item.status === 'serving' && styles.servingItem,
-              item.status === 'completed' && styles.completedItem,
-            ]}>
-              <View style={styles.queueItemLeft}>
-                <Text style={[
-                  styles.queueNumber,
-                  item.status === 'serving' && styles.servingText,
-                  item.status === 'completed' && styles.completedText,
-                ]}>
-                  {item.number}
-                </Text>
-                <Text style={[
-                  styles.queueService,
-                  item.status === 'completed' && styles.completedText,
-                ]}>
-                  {item.service}
-                </Text>
-              </View>
-              <View style={styles.queueItemRight}>
-                <Text style={[
-                  styles.queueTime,
-                  item.status === 'completed' && styles.completedText,
-                ]}>
-                  {item.timestamp}
-                </Text>
-                <View style={[
-                  styles.statusBadge,
-                  item.status === 'serving' && styles.servingBadge,
-                  item.status === 'waiting' && styles.waitingBadge,
-                  item.status === 'completed' && styles.completedBadge,
-                ]}>
-                  <Text style={styles.statusBadgeText}>
-                    {item.status.toUpperCase()}
-                  </Text>
-                </View>
-              </View>
+        {/* Header */}
+        <View style={styles.header}>
+          <View style={styles.headerLeft}>
+            <View style={styles.tellerIcon}>
+              <Text style={styles.tellerIconText}>T</Text>
             </View>
-          ))}
-        </ScrollView>
-      </View>
+            <View>
+              <Text style={styles.headerTitle}>teller</Text>
+              <Text style={styles.headerSubtitle}>Counter {counter}</Text>
+            </View>
+          </View>
+          <View style={styles.headerCenter}>
+            <Text style={styles.dashboardTitle}>Dashboard</Text>
+          </View>
+        </View>
 
-      {/* Action Buttons */}
-      <View style={styles.actionContainer}>
-        <TouchableOpacity style={styles.callButton} onPress={callNext}>
-          <Ionicons name="megaphone" size={24} color="#fff" />
-          <Text style={styles.callButtonText}>Call Next</Text>
-        </TouchableOpacity>
-        
-        <TouchableOpacity style={styles.repeatButton} onPress={repeatCall}>
-          <Ionicons name="refresh" size={24} color="#fff" />
-          <Text style={styles.repeatButtonText}>Repeat Call</Text>
-        </TouchableOpacity>
+        {/* Status Cards */}
+        <View style={styles.statusContainer}>
+          <TouchableOpacity 
+            style={[
+              styles.statusCard, 
+              styles.heldCard,
+              currentView === 'held' && styles.activeCard,
+              currentView === 'held' && styles.activeHeldCard
+            ]}
+            onPress={() => handleStatusCardPress('held')}
+          >
+            <View style={styles.statusIcon}>
+              <Ionicons name="hand-left-outline" size={fontSize(wp(4.5))} color="#fff" />
+            </View>
+            <Text style={styles.statusLabel}>Held</Text>
+            <Text style={styles.statusNumber}>{held}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[
+              styles.statusCard, 
+              styles.forwardedCard,
+              currentView === 'forwarded' && styles.activeCard,
+              currentView === 'forwarded' && styles.activeForwardedCard
+            ]}
+            onPress={() => handleStatusCardPress('forwarded')}
+          >
+            <View style={styles.statusIcon}>
+              <Ionicons name="arrow-forward-outline" size={fontSize(wp(4.5))} color="#fff" />
+            </View>
+            <Text style={styles.statusLabel}>Forwarded</Text>
+            <Text style={styles.statusNumber}>{forwarded}</Text>
+          </TouchableOpacity>
+          <TouchableOpacity 
+            style={[
+              styles.statusCard, 
+              styles.waitingCard,
+              currentView === 'waiting' && styles.activeCard,
+              currentView === 'waiting' && styles.activeWaitingCard
+            ]}
+            onPress={() => handleStatusCardPress('waiting')}
+          >
+            <View style={styles.statusIcon}>
+              <Ionicons name="people-outline" size={fontSize(wp(4.5))} color="#fff" />
+            </View>
+            <Text style={styles.statusLabel}>Waiting</Text>
+            <Text style={styles.statusNumber}>{waiting}</Text>
+          </TouchableOpacity>
+          <View style={[styles.statusCard, styles.autoCallCard]}>
+            <View style={styles.statusIcon}>
+              <Ionicons name="repeat-outline" size={fontSize(wp(4.5))} color="#fff" />
+            </View>
+            <Text style={styles.statusLabel}>Auto Call</Text>
+            <Text style={styles.statusNumber}>ON</Text>
+          </View>
+        </View>
+
+        {/* Main Content Area */}
+        <View style={styles.mainContent}>
+          {renderMainContent()}
+        </View>
+
+        {/* Bottom Status */}
+        <View style={styles.bottomStatus}>
+          <View style={styles.statusItem}>
+            <Ionicons name="play-circle-outline" size={fontSize(wp(4))} color="#1d4ed8" />
+            <Text style={styles.statusText}>Start: --</Text>
+          </View>
+          <View style={styles.statusItem}>
+            <Ionicons name="time-outline" size={fontSize(wp(4))} color="#1d4ed8" />
+            <Text style={styles.statusText}>Duration: {duration}</Text>
+          </View>
+          <View style={styles.statusItem}>
+            <Ionicons name="checkmark-circle-outline" size={fontSize(wp(4))} color="#059669" />
+            <Text style={styles.statusText}>Ready to serve</Text>
+          </View>
+        </View>
+
+        {/* Action Buttons */}
+        <View style={styles.actionContainer}>
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.startButton, isStarted && styles.stopButton]}
+            onPress={handleStart}
+          >
+            <Ionicons 
+              name={isStarted ? "refresh" : "play"} 
+              size={fontSize(wp(5))} 
+              color="#fff" 
+            />
+            <Text style={styles.actionButtonText}>{isStarted ? 'Stop' : 'Start'}</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.pauseButton]}
+            onPress={handlePause}
+          >
+            <Ionicons name="pause" size={fontSize(wp(5))} color="#fff" />
+            <Text style={styles.actionButtonText}>Pause</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.nextButton]}
+            onPress={handleNext}
+          >
+            <Ionicons name="play-forward" size={fontSize(wp(5))} color="#fff" />
+            <Text style={styles.actionButtonText}>Next</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.cancelButton]}
+            onPress={handleCancel}
+          >
+            <Ionicons name="close" size={fontSize(wp(5))} color="#fff" />
+            <Text style={styles.actionButtonText}>Cancel</Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity 
+            style={[styles.actionButton, styles.completeButton]}
+            onPress={handleComplete}
+          >
+            <Ionicons name="checkmark" size={fontSize(wp(5))} color="#fff" />
+            <Text style={styles.actionButtonText}>Complete</Text>
+          </TouchableOpacity>
+        </View>
       </View>
-    </View>
-    </>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
+  safeArea: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+  },
   container: {
     flex: 1,
     backgroundColor: '#f8fafc',
   },
   header: {
-    backgroundColor: '#1f2937',
-    paddingTop: hp(6),
-    paddingHorizontal: wp(5),
-    paddingBottom: hp(2.5),
+    backgroundColor: '#1e40af',
+    paddingHorizontal: spacing(4),
+    paddingVertical: spacing(2.5),
     flexDirection: 'row',
+    alignItems: 'center',
     justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerLeft: {
-    flex: 1,
-  },
-  headerTitle: {
-    fontSize: isSmallDevice ? wp(5.5) : isMediumDevice ? wp(5.2) : wp(5),
-    fontWeight: 'bold',
-    color: '#fff',
-  },
-  headerSubtitle: {
-    fontSize: isSmallDevice ? wp(3.8) : wp(3.5),
-    color: '#9ca3af',
-    marginTop: hp(0.5),
-  },
-  logoutButton: {
-    padding: wp(2),
-  },
-  currentNumberContainer: {
-    backgroundColor: '#fff',
-    margin: wp(5),
-    padding: wp(6),
-    borderRadius: wp(5),
-    alignItems: 'center',
+    minHeight: hp(8),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.1,
-    shadowRadius: 10,
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+  },
+  headerLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    flex: 1,
+  },
+  tellerIcon: {
+    width: adaptiveSize(wp(8), wp(9), wp(10), wp(11), wp(8)),
+    height: adaptiveSize(wp(8), wp(9), wp(10), wp(11), wp(8)),
+    backgroundColor: '#1d4ed8',
+    borderRadius: spacing(3),
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: spacing(3),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.3,
+    shadowRadius: 6,
     elevation: 5,
   },
-  currentNumberLabel: {
-    fontSize: isSmallDevice ? wp(4.2) : wp(4),
-    color: '#6b7280',
-    marginBottom: hp(1),
-  },
-  currentNumber: {
-    fontSize: isSmallDevice ? wp(16) : isMediumDevice ? wp(15) : wp(14),
+  tellerIconText: {
+    color: '#fff',
+    fontSize: fontSize(wp(4.5)),
     fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: hp(1),
   },
-  serviceType: {
-    fontSize: isSmallDevice ? wp(4.5) : wp(4.2),
-    color: '#3b82f6',
-    fontWeight: '600',
+  headerTitle: {
+    color: '#fff',
+    fontSize: fontSize(wp(4)),
+    fontWeight: 'bold',
+  },
+  headerSubtitle: {
+    color: '#9ca3af',
+    fontSize: fontSize(wp(2.8)),
+    marginTop: hp(0.2),
+  },
+  headerCenter: {
+    flex: 1,
+    alignItems: 'center',
+  },
+  dashboardTitle: {
+    color: '#fff',
+    fontSize: fontSize(wp(4.5)),
+    fontWeight: 'bold',
   },
   statusContainer: {
     flexDirection: 'row',
-    paddingHorizontal: wp(5),
-    gap: wp(3),
-    marginBottom: hp(2.5),
+    paddingHorizontal: spacing(4),
+    paddingVertical: spacing(3),
+    gap: spacing(2),
+    flexWrap: isVerySmallDevice ? 'wrap' : 'nowrap',
+    backgroundColor: '#f8fafc',
   },
   statusCard: {
-    flex: 1,
-    padding: wp(4),
-    borderRadius: wp(4),
+    flex: isVerySmallDevice ? 0 : 1,
+    width: isVerySmallDevice ? '48%' : 'auto',
+    paddingVertical: spacing(3),
+    paddingHorizontal: spacing(2),
+    borderRadius: spacing(4),
     alignItems: 'center',
-    minHeight: hp(10),
     justifyContent: 'center',
+    minHeight: minTouchTarget * 1.6,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.12,
+    shadowRadius: 6,
+    elevation: 5,
+    gap: spacing(1),
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.2)',
   },
-  statusNumber: {
-    fontSize: isSmallDevice ? wp(7) : isMediumDevice ? wp(6.5) : wp(6),
-    fontWeight: 'bold',
-    color: '#fff',
-    marginBottom: hp(0.5),
+  activeCard: {
+    borderWidth: 3,
+    borderColor: '#fc0000ff',
+    shadowOpacity: 0.2,
+    elevation: 8,
+    transform: [{ scale: 1.02 }],
+  },
+  activeHeldCard: {
+    backgroundColor: '#4f46e5', // Red when held is active
+  },
+  activeForwardedCard: {
+    backgroundColor: '#7c3aed', // Purple when forwarded is active
+  },
+  activeWaitingCard: {
+    backgroundColor: '#d97706', // Orange when waiting is active
+  },
+  statusIcon: {
+    marginBottom: spacing(0.5),
+  },
+  heldCard: {
+    backgroundColor: '#4f46e5',
+  },
+  forwardedCard: {
+    backgroundColor: '#7c3aed',
+  },
+  waitingCard: {
+    backgroundColor: '#d97706',
+  },
+  autoCallCard: {
+    backgroundColor: '#059669',
   },
   statusLabel: {
-    fontSize: isSmallDevice ? wp(3) : wp(2.8),
     color: '#fff',
+    fontSize: fontSize(wp(2.2)),
     fontWeight: '600',
     textAlign: 'center',
   },
-  queueContainer: {
+  statusNumber: {
+    color: '#fff',
+    fontSize: fontSize(wp(3.5)),
+    fontWeight: 'bold',
+    textAlign: 'center',
+  },
+  mainContent: {
     flex: 1,
-    backgroundColor: '#fff',
-    marginHorizontal: wp(5),
-    borderRadius: wp(5),
-    padding: wp(5),
+  },
+  servicesContainer: {
+    flex: 1,
+    paddingHorizontal: spacing(3),
+    paddingBottom: spacing(2),
+    backgroundColor: '#f8fafc',
+  },
+  serviceCard: {
+    backgroundColor: '#ffffffff',
+    marginBottom: spacing(7),
+    borderRadius: spacing(5),
+    padding: spacing(4),
     shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
+    shadowOffset: { width: 0, height: 10 },
     shadowOpacity: 0.1,
     shadowRadius: 10,
-    elevation: 5,
-    minHeight: hp(25),
+    elevation: 6,
+    borderLeftWidth: 3,
+    borderLeftColor: '#1d4ed8',
+    borderColor: '#000',
   },
-  queueTitle: {
-    fontSize: isSmallDevice ? wp(4.5) : wp(4.2),
-    fontWeight: 'bold',
-    color: '#1f2937',
-    marginBottom: hp(2),
+  serviceHeaderSection: {
+    marginBottom: spacing(3),
   },
-  queueList: {
-    flex: 1,
-  },
-  queueItem: {
+  serviceTitleContainer: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    paddingVertical: hp(1.8),
-    paddingHorizontal: wp(4),
-    marginBottom: hp(1.2),
-    backgroundColor: '#f9fafb',
-    borderRadius: wp(3),
-    borderLeftWidth: 4,
-    borderLeftColor: '#e5e7eb',
-    minHeight: hp(7),
   },
-  servingItem: {
-    backgroundColor: '#ecfdf5',
-    borderLeftColor: '#10b981',
-  },
-  completedItem: {
-    backgroundColor: '#f3f4f6',
-    borderLeftColor: '#9ca3af',
-  },
-  queueItemLeft: {
+  serviceName: {
+    fontSize: fontSize(wp(4.5)),
+    fontWeight: '700',
+    color: '#1e40af',
     flex: 1,
   },
-  queueNumber: {
-    fontSize: isSmallDevice ? wp(4.5) : wp(4.2),
-    fontWeight: 'bold',
-    color: '#1f2937',
+  serviceBadge: {
+    backgroundColor: '#d8321cff',
+    paddingHorizontal: spacing(2.5),
+    paddingVertical: spacing(1),
+    borderRadius: spacing(2),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.2,
+    shadowRadius: 4,
+    elevation: 3,
   },
-  servingText: {
-    color: '#10b981',
-  },
-  completedText: {
-    color: '#9ca3af',
-  },
-  queueService: {
-    fontSize: isSmallDevice ? wp(3.2) : wp(3),
-    color: '#6b7280',
-    marginTop: hp(0.3),
-  },
-  queueItemRight: {
-    alignItems: 'flex-end',
-  },
-  queueTime: {
-    fontSize: isSmallDevice ? wp(2.8) : wp(2.6),
-    color: '#9ca3af',
-    marginBottom: hp(0.6),
-  },
-  statusBadge: {
-    paddingHorizontal: wp(2),
-    paddingVertical: hp(0.5),
-    borderRadius: wp(1.5),
-  },
-  servingBadge: {
-    backgroundColor: '#10b981',
-  },
-  waitingBadge: {
-    backgroundColor: '#f59e0b',
-  },
-  completedBadge: {
-    backgroundColor: '#9ca3af',
-  },
-  statusBadgeText: {
-    fontSize: isSmallDevice ? wp(2.2) : wp(2),
+  serviceBadgeText: {
     color: '#fff',
+    fontSize: fontSize(wp(2.5)),
     fontWeight: '600',
+  },
+  statsSection: {
+    flexDirection: 'row',
+    gap: spacing(3),
+    marginBottom: spacing(3),
+  },
+  statCard: {
+    flex: 1,
+    backgroundColor: '#f8fafc',
+    paddingVertical: spacing(2),
+    paddingHorizontal: spacing(2),
+    borderRadius: spacing(3),
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.05,
+    shadowRadius: 3,
+    elevation: 2,
+    borderWidth: 1,
+    borderColor: 'rgba(29, 78, 216, 0.1)',
+  },
+  statNumber: {
+    fontSize: fontSize(wp(3.5)),
+    fontWeight: '700',
+    color: '#1e40af',
+    marginVertical: spacing(0.5),
+  },
+  statLabel: {
+    fontSize: fontSize(wp(2)),
+    fontWeight: '500',
+    color: '#64748b',
+  },
+  actionSection: {
+    flexDirection: 'row',
+    gap: spacing(2),
+  },
+  primaryActionBtn: {
+    flex: 1,
+    backgroundColor: '#1d4ed8',
+    paddingVertical: spacing(2.5),
+    paddingHorizontal: spacing(2),
+    borderRadius: spacing(3),
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: spacing(1),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  secondaryActionBtn: {
+    flex: 1,
+    backgroundColor: '#a11818ff',
+    paddingVertical: spacing(2.5),
+    paddingHorizontal: spacing(2),
+    borderRadius: spacing(3),
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexDirection: 'row',
+    gap: spacing(1),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.15,
+    shadowRadius: 6,
+    elevation: 4,
+  },
+  actionBtnText: {
+    color: '#fff',
+    fontSize: fontSize(wp(3.5)),
+    padding: 5,
+    fontWeight: '600',
+  },
+  bottomStatus: {
+    backgroundColor: '#ffffff',
+    paddingVertical: spacing(3),
+    paddingHorizontal: spacing(4),
+    flexDirection: isVerySmallDevice ? 'column' : 'row',
+    justifyContent: 'space-between',
+    alignItems: isVerySmallDevice ? 'flex-start' : 'center',
+    gap: isVerySmallDevice ? spacing(2) : spacing(3),
+    minHeight: minTouchTarget * 1.3,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 4,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(59, 130, 246, 0.1)',
+  },
+  statusItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(1.5),
+  },
+  statusText: {
+    fontSize: fontSize(wp(2.8)),
+    color: '#4b5563',
+    fontWeight: '500',
   },
   actionContainer: {
     flexDirection: 'row',
-    paddingHorizontal: wp(5),
-    paddingVertical: hp(2.5),
-    gap: wp(4),
+    paddingHorizontal: spacing(4),
+    paddingVertical: spacing(3),
+    gap: spacing(2.5),
+    backgroundColor: '#ffffff',
+    paddingBottom: Platform.OS === 'ios' ? spacing(6) : spacing(4),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: -6 },
+    shadowOpacity: 0.12,
+    shadowRadius: 12,
+    elevation: 8,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(59, 130, 246, 0.15)',
   },
-  callButton: {
+  actionButton: {
     flex: 1,
-    backgroundColor: '#10b981',
-    flexDirection: 'row',
+    paddingVertical: spacing(2.5),
+    borderRadius: spacing(4),
     alignItems: 'center',
     justifyContent: 'center',
-    paddingVertical: hp(1.8),
-    borderRadius: wp(3),
-    gap: wp(2),
-    minHeight: hp(6),
+    minHeight: minTouchTarget * 1.4,
+    flexDirection: 'column',
+    gap: spacing(1.5),
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.15,
+    shadowRadius: 8,
+    elevation: 6,
+    position: 'relative',
+    overflow: 'hidden',
   },
-  callButtonText: {
+  actionButtonText: {
     color: '#fff',
-    fontSize: isSmallDevice ? wp(3.8) : wp(3.5),
+    fontSize: fontSize(wp(2.2)),
     fontWeight: '600',
+    textAlign: 'center',
   },
-  repeatButton: {
-    flex: 1,
-    backgroundColor: '#3b82f6',
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingVertical: hp(1.8),
-    borderRadius: wp(3),
-    gap: wp(2),
-    minHeight: hp(6),
+  startButton: {
+    backgroundColor: '#1d4ed8',
   },
-  repeatButtonText: {
-    color: '#fff',
-    fontSize: isSmallDevice ? wp(3.8) : wp(3.5),
-    fontWeight: '600',
+  stopButton: {
+    backgroundColor: '#4b5563',
+  },
+  pauseButton: {
+    backgroundColor: '#d97706',
+  },
+  nextButton: {
+    backgroundColor: '#4b5563',
+  },
+  cancelButton: {
+    backgroundColor: '#dc2626',
+  },
+  completeButton: {
+    backgroundColor: '#059669',
   },
 });

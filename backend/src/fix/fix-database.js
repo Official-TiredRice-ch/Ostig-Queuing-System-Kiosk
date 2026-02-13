@@ -2,7 +2,7 @@
 
 const sqlite3 = require('sqlite3').verbose();
 const path = require('path');
-const DatabaseManager = require('./utils/database');
+const DatabaseManager = require('../../utils/database');
 
 console.log('🔧 Fixing database schema...\n');
 
