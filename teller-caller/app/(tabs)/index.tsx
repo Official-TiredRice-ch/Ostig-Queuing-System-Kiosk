@@ -18,6 +18,7 @@ import ServicesComponent from '../../components/services';
 import HeldComponent from '../../components/held';
 import ForwardedComponent from '../../components/forwarded';
 import WaitingComponent from '../../components/waiting';
+import { servingService } from '../../services/servingService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -112,7 +113,6 @@ export default function HomeScreen() {
   const [forwarded] = useState(1);
   const [waiting] = useState(4);
   const [isStarted, setIsStarted] = useState(false);
-  const [duration] = useState('00:00');
   const [currentView, setCurrentView] = useState<ViewMode>('services');
   
   // Serving status state
@@ -122,6 +122,12 @@ export default function HomeScreen() {
     number: string;
     service: string;
   } | null>(null);
+  
+  // Serving tracking - simplified
+  const [servingId, setServingId] = useState<number | null>(null);
+  const [startTime, setStartTime] = useState<Date | null>(null);
+  const [duration, setDuration] = useState<string>('00:00');
+  const [startTimeDisplay, setStartTimeDisplay] = useState<string>('--');
 
   const [services] = useState<ServiceData[]>([
     // Services data is now fetched directly by ServicesComponent from the queue API
@@ -150,6 +156,31 @@ export default function HomeScreen() {
       NavigationBar.setVisibilityAsync('hidden');
     }
   }, []);
+  
+  // Timer effect for duration tracking
+  useEffect(() => {
+    if (isServing && startTime) {
+      // Update duration every second
+      const interval = setInterval(() => {
+        const now = new Date();
+        const diffSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+        const mins = Math.floor(diffSeconds / 60);
+        const secs = diffSeconds % 60;
+        const formatted = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        
+        setDuration(formatted);
+      }, 1000);
+      
+      // Also update immediately
+      setDuration('00:00');
+      
+      return () => {
+        clearInterval(interval);
+      };
+    } else {
+      setDuration('00:00');
+    }
+  }, [isServing, startTime]);
 
   const handleStatusCardPress = (type: ViewMode) => {
     if (currentView === type) {
@@ -178,8 +209,33 @@ export default function HomeScreen() {
     Alert.alert('Cancel', 'Current call cancelled');
   };
 
-  const handleComplete = () => {
-    Alert.alert('Complete', 'Service completed');
+  const handleComplete = async () => {
+    if (!isServing || !servingId || !startTime) {
+      Alert.alert('No Active Service', 'There is no customer being served currently.');
+      return;
+    }
+
+    try {
+      // Calculate duration
+      const now = new Date();
+      const durationInSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+      
+      // Update serving record to completed
+      await servingService.completeServing(servingId, durationInSeconds);
+      
+      // Reset all states
+      setIsServing(false);
+      setCurrentCustomer(null);
+      setServingId(null);
+      setStartTime(null);
+      setStartTimeDisplay('--');
+      setDuration('00:00');
+      
+      Alert.alert('Service Completed', `Service completed successfully!\nDuration: ${Math.floor(durationInSeconds / 60)}m ${durationInSeconds % 60}s`);
+    } catch (error) {
+      console.error('Error completing service:', error);
+      Alert.alert('Error', 'Failed to complete service. Please try again.');
+    }
   };
 
   const handleRegularCall = (serviceName: string) => {
@@ -201,13 +257,55 @@ export default function HomeScreen() {
       default:
         return (
           <ServicesComponent 
-            onCustomerCalled={(customer) => {
+            onCustomerCalled={async (customer) => {
+              // Set start time FIRST before any async operations
+              const now = new Date();
+              const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                hour12: true 
+              });
+              
+              // Update UI states IMMEDIATELY
+              setStartTimeDisplay(timeString);
+              setDuration('00:00');
               setIsServing(true);
               setCurrentCustomer(customer);
+              setStartTime(now);
+              
+              // Then create serving record in background
+              try {
+                const serving = await servingService.createServing({
+                  service_by: 'Teller',
+                  service_type: customer.service,
+                  service_ticket: customer.number,
+                });
+                
+                setServingId(serving.id);
+              } catch (error) {
+                console.error('Error creating serving record:', error);
+              }
             }}
-            onServiceCompleted={() => {
-              setIsServing(false);
-              setCurrentCustomer(null);
+            onServiceCompleted={async () => {
+              try {
+                if (servingId && startTime) {
+                  const now = new Date();
+                  const durationInSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+                  
+                  await servingService.completeServing(servingId, durationInSeconds);
+                }
+                
+                // Reset ALL states
+                setIsServing(false);
+                setCurrentCustomer(null);
+                setServingId(null);
+                setStartTime(null);
+                setStartTimeDisplay('--');
+                setDuration('00:00');
+              } catch (error) {
+                console.error('Error completing serving record:', error);
+                Alert.alert('Error', 'Failed to complete serving record');
+              }
             }}
           />
         );
@@ -262,7 +360,7 @@ export default function HomeScreen() {
               <Ionicons name="people-outline" size={fontSize(wp(4.5))} color="#fff" />
             </View>
             <Text style={styles.statusLabel}>Waiting</Text>
-            <Text style={styles.statusNumber}>{waiting}</Text>
+            <Text style={styles.statusNumber}>{waiting}</Text>      
           </TouchableOpacity>
           <View style={[styles.statusCard, styles.autoCallCard]}>
             <View style={styles.statusIcon}>
@@ -282,7 +380,7 @@ export default function HomeScreen() {
         <View style={styles.bottomStatus}>
           <View style={styles.statusItem}>
             <Ionicons name="play-circle-outline" size={fontSize(wp(4))} color="#1d4ed8" />
-            <Text style={styles.statusText}>Start: --</Text>
+            <Text style={styles.statusText}>Start: {startTimeDisplay}</Text>
           </View>
           <View style={styles.statusItem}>
             <Ionicons name="time-outline" size={fontSize(wp(4))} color="#1d4ed8" />

@@ -5,6 +5,6 @@ CREATE TABLE IF NOT EXISTS held_service (
     service_ticket TEXT NOT NULL,
     serve_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     waiting_time Timestamp,
-    status TEXT NOT NULL DEFAULT held,
+    status TEXT NOT NULL DEFAULT held
 
 );
