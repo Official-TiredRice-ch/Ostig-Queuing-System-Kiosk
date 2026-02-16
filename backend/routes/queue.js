@@ -126,6 +126,30 @@ router.get('/stats', (req, res) => {
   });
 });
 
+// Get queue statistics by service type
+router.get('/stats/by-service', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.all(`
+    SELECT 
+      service_type,
+      COUNT(*) as total,
+      SUM(CASE WHEN status = 'waiting' AND priority = 'regular' THEN 1 ELSE 0 END) as regular_waiting,
+      SUM(CASE WHEN status = 'waiting' AND priority = 'priority' THEN 1 ELSE 0 END) as priority_waiting,
+      MAX(CASE WHEN status = 'completed' THEN service_number ELSE NULL END) as last_served_number,
+      MAX(CASE WHEN status = 'completed' THEN created_at ELSE NULL END) as last_served_time
+    FROM queue 
+    GROUP BY service_type
+    ORDER BY service_type
+  `, (err, rows) => {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    res.json(rows);
+  });
+});
+
 // Clear queue endpoints
 router.delete('/clear/all', (req, res) => {
   const db = req.app.locals.db;

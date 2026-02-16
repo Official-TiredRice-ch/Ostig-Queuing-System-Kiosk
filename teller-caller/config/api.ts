@@ -50,6 +50,8 @@ export const getAPIEndpoints = async () => {
     TELLER_ACCOUNTS: `${baseUrl}/teller`,
     SERVICES: `${baseUrl}/services`,
     QUEUE: `${baseUrl}/queue`,
+    QUEUE_STATS: `${baseUrl}/queue/stats`,
+    QUEUE_STATS_BY_SERVICE: `${baseUrl}/queue/stats/by-service`,
     AUDIT_LOGS: `${baseUrl}/audit-logs`,
     HEALTH: `${await getBackendURL()}/health`,
     DISCOVERY: `${await getBackendURL()}/api/discovery`,
@@ -81,6 +83,16 @@ export const apiRequest = async (url: string, options: RequestInit = {}) => {
       fetch(url, defaultOptions),
       timeoutPromise
     ]);
+    
+    // Check content type before parsing
+    const contentType = response.headers.get('content-type');
+    
+    if (!contentType || !contentType.includes('application/json')) {
+      const text = await response.text();
+      console.error(`❌ API Error: Expected JSON but got ${contentType}`);
+      console.error(`Response preview: ${text.substring(0, 200)}`);
+      throw new Error(`Server returned ${contentType} instead of JSON. The endpoint may not exist or there's a server error.`);
+    }
     
     const data = await response.json();
 

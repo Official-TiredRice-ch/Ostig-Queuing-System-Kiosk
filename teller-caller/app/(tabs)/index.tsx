@@ -114,11 +114,18 @@ export default function HomeScreen() {
   const [isStarted, setIsStarted] = useState(false);
   const [duration] = useState('00:00');
   const [currentView, setCurrentView] = useState<ViewMode>('services');
+  
+  // Serving status state
+  const [isServing, setIsServing] = useState(false);
+  const [currentCustomer, setCurrentCustomer] = useState<{
+    name: string;
+    number: string;
+    service: string;
+  } | null>(null);
 
   const [services] = useState<ServiceData[]>([
-    { name: 'CASHIER', last: 'C3', regCount: 2, priCount: 0 },
-    { name: 'LABORATORY', last: 'PL9', regCount: 0, priCount: 0 },
-    { name: 'OPD', last: 'O4', regCount: 2, priCount: 0 },
+    // Services data is now fetched directly by ServicesComponent from the queue API
+    // This array is kept for backward compatibility but not used
   ]);
 
   const [heldCustomers] = useState<CustomerData[]>([
@@ -192,7 +199,18 @@ export default function HomeScreen() {
       case 'waiting':
         return <WaitingComponent customers={waitingCustomers} />;
       default:
-        return <ServicesComponent services={services} />;
+        return (
+          <ServicesComponent 
+            onCustomerCalled={(customer) => {
+              setIsServing(true);
+              setCurrentCustomer(customer);
+            }}
+            onServiceCompleted={() => {
+              setIsServing(false);
+              setCurrentCustomer(null);
+            }}
+          />
+        );
     }
   };
 
@@ -271,8 +289,19 @@ export default function HomeScreen() {
             <Text style={styles.statusText}>Duration: {duration}</Text>
           </View>
           <View style={styles.statusItem}>
-            <Ionicons name="checkmark-circle-outline" size={fontSize(wp(4))} color="#059669" />
-            <Text style={styles.statusText}>Ready to serve</Text>
+            {isServing ? (
+              <>
+                <Ionicons name="person-outline" size={fontSize(wp(4))} color="#d97706" />
+                <Text style={[styles.statusText, { color: '#d97706' }]}>
+                  Serving: {currentCustomer?.number || 'N/A'}
+                </Text>
+              </>
+            ) : (
+              <>
+                <Ionicons name="checkmark-circle-outline" size={fontSize(wp(4))} color="#059669" />
+                <Text style={styles.statusText}>Ready to serve</Text>
+              </>
+            )}
           </View>
         </View>
 

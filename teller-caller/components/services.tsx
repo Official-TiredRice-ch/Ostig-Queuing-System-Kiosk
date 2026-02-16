@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,10 @@ import {
   Alert,
   PixelRatio,
   Platform,
+  RefreshControl,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { queueService, ServiceData as QueueServiceData, QueueItem } from '../services/queueService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -76,20 +78,160 @@ interface ServiceData {
 }
 
 interface ServicesProps {
-  services: ServiceData[];
+  services?: ServiceData[];
+  onCustomerCalled?: (customer: { name: string; number: string; service: string }) => void;
+  onServiceCompleted?: () => void;
 }
 
-export default function ServicesComponent({ services }: ServicesProps) {
-  const handleRegularCall = (serviceName: string) => {
-    Alert.alert('Regular Call', `Calling regular customer for ${serviceName}`);
+export default function ServicesComponent({ 
+  services: propServices, 
+  onCustomerCalled,
+  onServiceCompleted 
+}: ServicesProps) {
+  const [services, setServices] = useState<ServiceData[]>(propServices || []);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  // Fetch queue data from backend
+  const fetchQueueData = async () => {
+    try {
+      setLoading(true);
+      const servicesData = await queueService.getServicesData();
+      setServices(servicesData);
+    } catch (error) {
+      console.error('Error fetching queue data:', error);
+      Alert.alert('Error', 'Failed to load queue data. Please check your connection.');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handlePriorityCall = (serviceName: string) => {
-    Alert.alert('Priority Call', `Calling priority customer for ${serviceName}`);
+  // Refresh data
+  const onRefresh = async () => {
+    setRefreshing(true);
+    await fetchQueueData();
+    setRefreshing(false);
+  };
+
+  // Load data on component mount
+  useEffect(() => {
+    fetchQueueData();
+  }, []);
+
+  const handleRegularCall = async (serviceName: string) => {
+    try {
+      setLoading(true);
+      const customer = await queueService.callNextRegular(serviceName);
+      
+      if (customer) {
+        // Notify parent component that customer is being served
+        if (onCustomerCalled) {
+          onCustomerCalled({
+            name: customer.customer_name,
+            number: customer.service_number || 'N/A',
+            service: customer.service_type
+          });
+        }
+        
+        Alert.alert(
+          'Customer Called', 
+          `Now serving: ${customer.customer_name}\nTicket: ${customer.service_number || 'N/A'}\nService: ${serviceName}`,
+          [
+            {
+              text: 'Complete Service',
+              onPress: async () => {
+                await queueService.updateQueueStatus(customer.id, 'completed');
+                if (onServiceCompleted) {
+                  onServiceCompleted();
+                }
+                await fetchQueueData(); // Refresh data
+              }
+            },
+            {
+              text: 'OK',
+              onPress: () => fetchQueueData() // Refresh data
+            }
+          ]
+        );
+      } else {
+        Alert.alert('No Customers', `No regular customers waiting for ${serviceName}`);
+      }
+    } catch (error) {
+      console.error('Error calling regular customer:', error);
+      Alert.alert('Error', 'Failed to call customer. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handlePriorityCall = async (serviceName: string) => {
+    try {
+      setLoading(true);
+      const customer = await queueService.callNextPriority(serviceName);
+      
+      if (customer) {
+        // Notify parent component that customer is being served
+        if (onCustomerCalled) {
+          onCustomerCalled({
+            name: customer.customer_name,
+            number: customer.service_number || 'N/A',
+            service: customer.service_type
+          });
+        }
+        
+        Alert.alert(
+          'Priority Customer Called', 
+          `Now serving: ${customer.customer_name}\nTicket: ${customer.service_number || 'N/A'}\nService: ${serviceName}`,
+          [
+            {
+              text: 'Complete Service',
+              onPress: async () => {
+                await queueService.updateQueueStatus(customer.id, 'completed');
+                if (onServiceCompleted) {
+                  onServiceCompleted();
+                }
+                await fetchQueueData(); // Refresh data
+              }
+            },
+            {
+              text: 'OK',
+              onPress: () => fetchQueueData() // Refresh data
+            }
+          ]
+        );
+      } else {
+        Alert.alert('No Priority Customers', `No priority customers waiting for ${serviceName}`);
+      }
+    } catch (error) {
+      console.error('Error calling priority customer:', error);
+      Alert.alert('Error', 'Failed to call customer. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
-    <ScrollView style={styles.servicesContainer} showsVerticalScrollIndicator={false}>
+    <ScrollView 
+      style={styles.servicesContainer} 
+      showsVerticalScrollIndicator={false}
+      refreshControl={
+        <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+      }
+    >
+      {loading && services.length === 0 && (
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>Loading queue data...</Text>
+        </View>
+      )}
+      
+      {services.length === 0 && !loading && (
+        <View style={styles.emptyContainer}>
+          <Ionicons name="people-outline" size={fontSize(wp(8))} color="#64748b" />
+          <Text style={styles.emptyText}>No services available</Text>
+          <Text style={styles.emptySubText}>Queue data will appear here when customers join</Text>
+        </View>
+      )}
+
       {services.map((service, index) => (
         <View key={index} style={styles.serviceCard}>
           {/* Service Header */}
@@ -119,16 +261,22 @@ export default function ServicesComponent({ services }: ServicesProps) {
           {/* Action Buttons */}
           <View style={styles.actionSection}>
             <TouchableOpacity 
-              style={styles.primaryActionBtn}
+              style={[styles.primaryActionBtn, loading && styles.disabledBtn]}
               onPress={() => handleRegularCall(service.name)}
+              disabled={loading}
             >
-              <Text style={styles.actionBtnText}>Call Regular</Text>
+              <Text style={styles.actionBtnText}>
+                {loading ? 'Loading...' : 'Call Regular'}
+              </Text>
             </TouchableOpacity>
             <TouchableOpacity 
-              style={styles.secondaryActionBtn}
+              style={[styles.secondaryActionBtn, loading && styles.disabledBtn]}
               onPress={() => handlePriorityCall(service.name)}
+              disabled={loading}
             >
-              <Text style={styles.actionBtnText}>Call Priority</Text>
+              <Text style={styles.actionBtnText}>
+                {loading ? 'Loading...' : 'Call Priority'}
+              </Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -261,5 +409,38 @@ const styles = StyleSheet.create({
     fontSize: fontSize(wp(3.5)),
     padding: 5,
     fontWeight: '600',
+  },
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing(10),
+  },
+  loadingText: {
+    fontSize: fontSize(wp(4)),
+    color: '#64748b',
+    fontWeight: '500',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingVertical: spacing(10),
+  },
+  emptyText: {
+    fontSize: fontSize(wp(4.5)),
+    color: '#64748b',
+    fontWeight: '600',
+    marginTop: spacing(2),
+  },
+  emptySubText: {
+    fontSize: fontSize(wp(3)),
+    color: '#94a3b8',
+    textAlign: 'center',
+    marginTop: spacing(1),
+    paddingHorizontal: spacing(4),
+  },
+  disabledBtn: {
+    opacity: 0.6,
   },
 });
