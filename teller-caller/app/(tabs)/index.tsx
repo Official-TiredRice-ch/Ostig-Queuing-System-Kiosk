@@ -19,6 +19,8 @@ import HeldComponent from '../../components/held';
 import ForwardedComponent from '../../components/forwarded';
 import WaitingComponent from '../../components/waiting';
 import { servingService } from '../../services/servingService';
+import { heldService } from '../../services/heldService';
+import { useAuth } from '../../contexts/AuthContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -108,8 +110,9 @@ interface HeldCustomer {
 type ViewMode = 'services' | 'held' | 'forwarded' | 'waiting';
 
 export default function HomeScreen() {
+  const { teller } = useAuth(); // Get teller data from auth context
   const [counter] = useState(1);
-  const [held] = useState(2);
+  const [held, setHeld] = useState(0); // Changed to state that will be updated
   const [forwarded] = useState(1);
   const [waiting] = useState(4);
   const [isStarted, setIsStarted] = useState(false);
@@ -128,6 +131,7 @@ export default function HomeScreen() {
   const [startTime, setStartTime] = useState<Date | null>(null);
   const [duration, setDuration] = useState<string>('00:00');
   const [startTimeDisplay, setStartTimeDisplay] = useState<string>('--');
+  const [callCount, setCallCount] = useState<number>(0);
 
   const [services] = useState<ServiceData[]>([
     // Services data is now fetched directly by ServicesComponent from the queue API
@@ -156,6 +160,32 @@ export default function HomeScreen() {
       NavigationBar.setVisibilityAsync('hidden');
     }
   }, []);
+  
+  // Fetch held count for the logged-in teller
+  const fetchHeldCount = async () => {
+    if (!teller?.id) return;
+    
+    try {
+      const heldData = await heldService.getAllHeld(teller.id);
+      // Filter to only count records for this teller
+      const filteredData = heldData.filter(item => item.helder_by_id === teller.id);
+      setHeld(filteredData.length);
+    } catch (error) {
+      console.error('Error fetching held count:', error);
+    }
+  };
+  
+  // Fetch held count on mount and when teller changes
+  useEffect(() => {
+    fetchHeldCount();
+  }, [teller?.id]);
+  
+  // Refresh held count when switching to held view
+  useEffect(() => {
+    if (currentView === 'held') {
+      fetchHeldCount();
+    }
+  }, [currentView]);
   
   // Timer effect for duration tracking
   useEffect(() => {
@@ -192,21 +222,123 @@ export default function HomeScreen() {
     }
   };
 
-  const handleStart = () => {
-    setIsStarted(!isStarted);
-    Alert.alert(isStarted ? 'Stopped' : 'Started', `Teller service ${isStarted ? 'stopped' : 'started'}`);
+  const handleStart = async () => {
+    if (!isServing || !servingId) {
+      Alert.alert('No Active Service', 'Please call a customer first from the Services tab.');
+      return;
+    }
+
+    try {
+      // Increment call count
+      const newCallCount = callCount + 1;
+      setCallCount(newCallCount);
+      
+      // Update serving record with new call count
+      await servingService.updateCallRecord(servingId, newCallCount);
+      
+      setIsStarted(!isStarted);
+      Alert.alert(
+        isStarted ? 'ReCalling' : 'Calling', 
+        `${isStarted ? 'ReCalling' : 'Calling'} customer ${currentCustomer?.number || ''}\nCall count: ${newCallCount}`
+      );
+    } catch (error) {
+      console.error('Error updating call record:', error);
+      Alert.alert('Error', 'Failed to record call. Please try again.');
+    }
   };
 
-  const handlePause = () => {
-    Alert.alert('Paused', 'Service paused');
+  const handlePause = async () => {
+    if (!isServing || !servingId || !currentCustomer) {
+      Alert.alert('No Active Service', 'There is no customer being served currently.');
+      return;
+    }
+
+    try {
+      // Calculate waiting time (duration so far)
+      const now = new Date();
+      const waitingTimeSeconds = startTime ? Math.floor((now.getTime() - startTime.getTime()) / 1000) : 0;
+      const waitingTimeFormatted = `${Math.floor(waitingTimeSeconds / 60)}m ${waitingTimeSeconds % 60}s`;
+      
+      // Create held service record with serving_id and helder_by_id
+      await heldService.createHeld({
+        serving_id: servingId,
+        held_by: teller?.name || 'Teller', // Use teller name from auth context
+        helder_by_id: teller?.id, // Store the teller ID
+        service_name: currentCustomer.service,
+        service_ticket: currentCustomer.number,
+        waiting_time: waitingTimeFormatted,
+      });
+      
+      // Refresh held count
+      fetchHeldCount();
+      
+      // Reset serving states
+      setIsServing(false);
+      setCurrentCustomer(null);
+      setServingId(null);
+      setStartTime(null);
+      setStartTimeDisplay('--');
+      setDuration('00:00');
+      setCallCount(0);
+      setIsStarted(false);
+      
+      Alert.alert('Service Held', `Customer ${currentCustomer.number} has been held by ${teller?.name || 'Teller'}.\nWaiting time: ${waitingTimeFormatted}`);
+    } catch (error) {
+      console.error('Error holding service:', error);
+      Alert.alert('Error', 'Failed to hold service. Please try again.');
+    }
   };
 
   const handleNext = () => {
-    Alert.alert('Next', 'Calling next customer');
+    Alert.alert('Forwarding', 'Forward customer to another Teller');
   };
 
-  const handleCancel = () => {
-    Alert.alert('Cancel', 'Current call cancelled');
+  const handleCancel = async () => {
+    if (!isServing || !servingId || !startTime) {
+      Alert.alert('No Active Service', 'There is no customer being served currently.');
+      return;
+    }
+
+    // Show confirmation dialog
+    Alert.alert(
+      'Cancel Service',
+      `Are you sure you want to cancel service for ${currentCustomer?.number || 'this customer'}?`,
+      [
+        {
+          text: 'No',
+          style: 'cancel'
+        },
+        {
+          text: 'Yes, Cancel',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              // Calculate duration
+              const now = new Date();
+              const durationInSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+              
+              // Update serving record to cancelled with duration and call count
+              await servingService.cancelServing(servingId, durationInSeconds, callCount);
+              
+              // Reset all states
+              setIsServing(false);
+              setCurrentCustomer(null);
+              setServingId(null);
+              setStartTime(null);
+              setStartTimeDisplay('--');
+              setDuration('00:00');
+              setCallCount(0);
+              setIsStarted(false);
+              
+              Alert.alert('Service Cancelled', `Service cancelled.\nDuration: ${Math.floor(durationInSeconds / 60)}m ${durationInSeconds % 60}s\nCalls made: ${callCount}`);
+            } catch (error) {
+              console.error('Error cancelling service:', error);
+              Alert.alert('Error', 'Failed to cancel service. Please try again.');
+            }
+          }
+        }
+      ]
+    );
   };
 
   const handleComplete = async () => {
@@ -220,8 +352,8 @@ export default function HomeScreen() {
       const now = new Date();
       const durationInSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
       
-      // Update serving record to completed
-      await servingService.completeServing(servingId, durationInSeconds);
+      // Update serving record to completed with duration and call count
+      await servingService.completeServing(servingId, durationInSeconds, callCount);
       
       // Reset all states
       setIsServing(false);
@@ -230,8 +362,10 @@ export default function HomeScreen() {
       setStartTime(null);
       setStartTimeDisplay('--');
       setDuration('00:00');
+      setCallCount(0);
+      setIsStarted(false);
       
-      Alert.alert('Service Completed', `Service completed successfully!\nDuration: ${Math.floor(durationInSeconds / 60)}m ${durationInSeconds % 60}s`);
+      Alert.alert('Service Completed', `Service completed successfully!\nDuration: ${Math.floor(durationInSeconds / 60)}m ${durationInSeconds % 60}s\nCalls made: ${callCount}`);
     } catch (error) {
       console.error('Error completing service:', error);
       Alert.alert('Error', 'Failed to complete service. Please try again.');
@@ -249,7 +383,7 @@ export default function HomeScreen() {
   const renderMainContent = () => {
     switch (currentView) {
       case 'held':
-        return <HeldComponent customers={heldCustomers} />;
+        return <HeldComponent />;
       case 'forwarded':
         return <ForwardedComponent customers={forwardedCustomers} />;
       case 'waiting':
@@ -272,6 +406,8 @@ export default function HomeScreen() {
               setIsServing(true);
               setCurrentCustomer(customer);
               setStartTime(now);
+              setCallCount(0);
+              setIsStarted(false);
               
               // Then create serving record in background
               try {
@@ -292,7 +428,7 @@ export default function HomeScreen() {
                   const now = new Date();
                   const durationInSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
                   
-                  await servingService.completeServing(servingId, durationInSeconds);
+                  await servingService.completeServing(servingId, durationInSeconds, callCount);
                 }
                 
                 // Reset ALL states
@@ -302,6 +438,8 @@ export default function HomeScreen() {
                 setStartTime(null);
                 setStartTimeDisplay('--');
                 setDuration('00:00');
+                setCallCount(0);
+                setIsStarted(false);
               } catch (error) {
                 console.error('Error completing serving record:', error);
                 Alert.alert('Error', 'Failed to complete serving record');
@@ -410,19 +548,19 @@ export default function HomeScreen() {
             onPress={handleStart}
           >
             <Ionicons 
-              name={isStarted ? "refresh" : "play"} 
+              name={isStarted ? "refresh" : "call-outline"} 
               size={fontSize(wp(5))} 
               color="#fff" 
             />
-            <Text style={styles.actionButtonText}>{isStarted ? 'Stop' : 'Start'}</Text>
+            <Text style={styles.actionButtonText}>{isStarted ? 'ReCall' : 'Call'}</Text>
           </TouchableOpacity>
 
           <TouchableOpacity 
             style={[styles.actionButton, styles.pauseButton]}
             onPress={handlePause}
           >
-            <Ionicons name="pause" size={fontSize(wp(5))} color="#fff" />
-            <Text style={styles.actionButtonText}>Pause</Text>
+            <Ionicons name="hand-left-outline" size={fontSize(wp(5))} color="#fff" />
+            <Text style={styles.actionButtonText}>Held</Text>
           </TouchableOpacity>
 
           <TouchableOpacity 
@@ -430,7 +568,7 @@ export default function HomeScreen() {
             onPress={handleNext}
           >
             <Ionicons name="play-forward" size={fontSize(wp(5))} color="#fff" />
-            <Text style={styles.actionButtonText}>Next</Text>
+            <Text style={styles.actionButtonText}>Forward</Text>
           </TouchableOpacity>
 
           <TouchableOpacity 

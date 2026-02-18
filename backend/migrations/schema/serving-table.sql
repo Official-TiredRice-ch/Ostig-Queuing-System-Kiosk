@@ -6,5 +6,6 @@ CREATE TABLE IF NOT EXISTS serving(
     service_ticket TEXT NOT NULL,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     status TEXT DEFAULT serving,
-    duration timestamp
+    duration timestamp,
+    call_rec TEXT
 );

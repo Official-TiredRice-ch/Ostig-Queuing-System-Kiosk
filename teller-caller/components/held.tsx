@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,10 +9,13 @@ import {
   Alert,
   PixelRatio,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { useAuth } from '../contexts/AuthContext';
+import { heldService, HeldServiceRecord } from '../services/heldService';
 
-const { width, height } = Dimensions.get('window');
+const { width } = Dimensions.get('window');
 
 // Cross-platform responsive helper functions
 const pixelRatio = PixelRatio.get();
@@ -40,13 +43,11 @@ const normalizeFont = (size: number) => {
 };
 
 const wp = (percentage: number) => normalize((width * percentage) / 100);
-const hp = (percentage: number) => normalize((height * percentage) / 100);
 
 const isVerySmallDevice = width < 320;
 const isSmallDevice = width >= 320 && width < 375;
 const isMediumDevice = width >= 375 && width < 414;
 const isLargeDevice = width >= 414 && width < 480;
-const isTablet = width >= 480;
 
 const isAndroid = Platform.OS === 'android';
 
@@ -68,36 +69,75 @@ const spacing = (base: number) => {
   return isAndroid ? normalize(size * 1.05) : normalize(size);
 };
 
-interface HeldCustomer {
-  id: string;
-  number: string;
-  service: string;
-  waitTime: string;
-}
+export default function HeldComponent() {
+  const { teller } = useAuth();
+  const [heldCustomers, setHeldCustomers] = useState<HeldServiceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
 
-interface HeldProps {
-  customers: HeldCustomer[];
-}
+  // Fetch held services for the logged-in teller
+  const fetchHeldServices = async () => {
+    if (!teller?.id) {
+      setLoading(false);
+      return;
+    }
 
-export default function HeldComponent({ customers }: HeldProps) {
-  const handleForwardCustomer = (customer: HeldCustomer) => {
-    Alert.alert('Forward', `Forwarding ${customer.number} from ${customer.service}`);
+    try {
+      const data = await heldService.getAllHeld(teller.id);
+      
+      // Filter to only show records for this teller (client-side safety check)
+      const filteredData = data.filter(item => item.helder_by_id === teller.id);
+      
+      setHeldCustomers(filteredData);
+    } catch (error) {
+      console.error('Error fetching held services:', error);
+      Alert.alert('Error', 'Failed to load held services');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const handleResumeCustomer = (customer: HeldCustomer) => {
-    Alert.alert('Resume', `Resuming service for ${customer.number} from ${customer.service}`);
+  // Fetch on mount and when teller changes
+  useEffect(() => {
+    fetchHeldServices();
+  }, [teller?.id]);
+
+  const handleForwardCustomer = (customer: HeldServiceRecord) => {
+    Alert.alert('Forward', `Forwarding ${customer.service_ticket} from ${customer.service_name}`);
   };
+
+  const handleResumeCustomer = (customer: HeldServiceRecord) => {
+    Alert.alert('Resume', `Resuming service for ${customer.service_ticket} from ${customer.service_name}`);
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#dc2626" />
+        <Text style={styles.loadingText}>Loading...</Text>
+      </View>
+    );
+  }
+
+  if (heldCustomers.length === 0) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Ionicons name="hand-left-outline" size={fontSize(wp(15))} color="#cbd5e1" />
+        <Text style={styles.emptyText}>No held services</Text>
+        <Text style={styles.emptySubText}>Services you hold will appear here</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.servicesContainer} showsVerticalScrollIndicator={false}>
-      {customers.map((customer) => (
+      {heldCustomers.map((customer) => (
         <View key={customer.id} style={styles.serviceCard}>
           {/* Customer Header */}
           <View style={styles.serviceHeaderSection}>
             <View style={styles.serviceTitleContainer}>
-              <Text style={styles.serviceName}>{customer.number}</Text>
+              <Text style={styles.serviceName}>{customer.service_ticket}</Text>
               <View style={styles.serviceBadge}>
-                <Text style={styles.serviceBadgeText}>Wait Time: {customer.waitTime}</Text>
+                <Text style={styles.serviceBadgeText}>Wait Time: {customer.waiting_time || 'N/A'}</Text>
               </View>
             </View>
           </View>
@@ -106,7 +146,7 @@ export default function HeldComponent({ customers }: HeldProps) {
           <View style={styles.statsSection}>
             <View style={styles.statCard}>
               <Ionicons name="business" size={fontSize(wp(3.5))} color="#1d4ed8" />
-              <Text style={styles.statNumber}>{customer.service}</Text>
+              <Text style={styles.statNumber}>{customer.service_name}</Text>
               <Text style={styles.statLabel}>Service</Text>
             </View>
             <View style={styles.statCard}>
@@ -138,6 +178,36 @@ export default function HeldComponent({ customers }: HeldProps) {
 }
 
 const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+  },
+  loadingText: {
+    marginTop: spacing(2),
+    fontSize: fontSize(wp(3.5)),
+    color: '#64748b',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: spacing(4),
+  },
+  emptyText: {
+    fontSize: fontSize(wp(5)),
+    fontWeight: '600',
+    color: '#64748b',
+    marginTop: spacing(3),
+  },
+  emptySubText: {
+    fontSize: fontSize(wp(3)),
+    color: '#94a3b8',
+    marginTop: spacing(1),
+    textAlign: 'center',
+  },
   servicesContainer: {
     flex: 1,
     paddingHorizontal: spacing(3),
@@ -155,7 +225,7 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 6,
     borderLeftWidth: 3,
-    borderLeftColor: '#dc2626', // Red for held
+    borderLeftColor: '#dc2626',
     borderColor: '#000',
   },
   serviceHeaderSection: {
@@ -169,11 +239,11 @@ const styles = StyleSheet.create({
   serviceName: {
     fontSize: fontSize(wp(4.5)),
     fontWeight: '700',
-    color: '#dc2626', // Red for held
+    color: '#dc2626',
     flex: 1,
   },
   serviceBadge: {
-    backgroundColor: '#dc2626', // Red for held
+    backgroundColor: '#dc2626',
     paddingHorizontal: spacing(2.5),
     paddingVertical: spacing(1),
     borderRadius: spacing(2),
@@ -207,12 +277,12 @@ const styles = StyleSheet.create({
     shadowRadius: 3,
     elevation: 2,
     borderWidth: 1,
-    borderColor: 'rgba(220, 38, 38, 0.1)', // Red border for held
+    borderColor: 'rgba(220, 38, 38, 0.1)',
   },
   statNumber: {
     fontSize: fontSize(wp(3.5)),
     fontWeight: '700',
-    color: '#dc2626', // Red for held
+    color: '#dc2626',
     marginVertical: spacing(0.5),
   },
   statLabel: {
@@ -226,7 +296,7 @@ const styles = StyleSheet.create({
   },
   primaryActionBtn: {
     flex: 1,
-    backgroundColor: '#6b7280', // Gray for forward
+    backgroundColor: '#6b7280',
     paddingVertical: spacing(2.5),
     paddingHorizontal: spacing(2),
     borderRadius: spacing(3),
@@ -242,7 +312,7 @@ const styles = StyleSheet.create({
   },
   secondaryActionBtn: {
     flex: 1,
-    backgroundColor: '#1d4ed8', // Blue for resume
+    backgroundColor: '#1d4ed8',
     paddingVertical: spacing(2.5),
     paddingHorizontal: spacing(2),
     borderRadius: spacing(3),

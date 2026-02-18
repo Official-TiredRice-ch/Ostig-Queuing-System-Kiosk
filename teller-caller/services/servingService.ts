@@ -58,18 +58,63 @@ class ServingService {
   }
 
   // Update serving record (complete service)
-  async completeServing(id: number, duration?: number): Promise<void> {
+  async completeServing(id: number, duration?: number, callCount?: number): Promise<void> {
     try {
+      const callRecValue = (callCount !== undefined ? callCount : 0).toString();
+      // console.log('✅ Completing serving:', { id, duration, callCount, call_rec: callRecValue });
+      
       const endpoints = await getAPIEndpoints();
       await apiRequest(`${endpoints.SERVING}/${id}`, {
         method: 'PUT',
         body: JSON.stringify({ 
           status: 'completed',
-          duration 
+          duration,
+          call_rec: callRecValue
+        }),
+      });
+      
+      // console.log('✅ Serving completed successfully');
+    } catch (error) {
+      console.error('Error completing serving record:', error);
+      throw error;
+    }
+  }
+
+  // Update call record count
+  async updateCallRecord(id: number, callCount: number): Promise<void> {
+    try {
+      const endpoints = await getAPIEndpoints();
+      await apiRequest(`${endpoints.SERVING}/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ 
+          call_rec: callCount.toString()
         }),
       });
     } catch (error) {
-      console.error('Error completing serving record:', error);
+      console.error('Error updating call record:', error);
+      throw error;
+    }
+  }
+
+  // Cancel serving record
+  async cancelServing(id: number, duration?: number, callCount?: number): Promise<void> {
+    try {
+      const callRecValue = (callCount !== undefined ? callCount : 0).toString();
+      console.log('🚫 Cancelling serving:', { id, duration, callCount, call_rec: callRecValue });
+      
+      const endpoints = await getAPIEndpoints();
+      await apiRequest(`${endpoints.SERVING}/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ 
+          status: 'cancelled',
+          duration,
+          call_rec: callRecValue
+        }),
+      });
+      
+      console.log('✅ Serving cancelled successfully');
+    } catch (error) {
+      console.error('Error cancelling serving record:', error);
       throw error;
     }
   }

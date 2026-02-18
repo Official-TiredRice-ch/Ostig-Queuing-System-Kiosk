@@ -101,7 +101,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const db = req.app.locals.db;
   const { id } = req.params;
-  const { status, duration } = req.body;
+  const { status, duration, call_rec } = req.body;
+  
+//   console.log('📝 PUT /serving/:id - Received:', { id, status, duration, call_rec });
   
   try {
     // Get the serving record to calculate duration
@@ -111,30 +113,72 @@ router.put('/:id', async (req, res) => {
       return res.status(404).json({ error: 'Serving record not found' });
     }
     
-    // Calculate duration if completing
-    let finalDuration = duration;
-    if (status === 'completed' && !duration) {
-      const startTime = new Date(serving.created_at);
-      const endTime = new Date();
-      finalDuration = Math.floor((endTime - startTime) / 1000); // Duration in seconds
+    // Build update query dynamically based on what's provided
+    let updateFields = [];
+    let updateValues = [];
+    
+    // Handle status update
+    if (status !== undefined) {
+      updateFields.push('status = ?');
+      updateValues.push(status);
+      console.log('  ✅ Updating status to:', status);
     }
     
+    // Handle duration update
+    if (duration !== undefined) {
+      updateFields.push('duration = ?');
+      updateValues.push(duration);
+      console.log('  ✅ Updating duration to:', duration);
+    } else if (status === 'completed' && !duration) {
+      // Calculate duration if completing
+      const startTime = new Date(serving.created_at);
+      const endTime = new Date();
+      const finalDuration = Math.floor((endTime - startTime) / 1000);
+      updateFields.push('duration = ?');
+      updateValues.push(finalDuration);
+      console.log('  ✅ Calculated duration:', finalDuration);
+    }
+    
+    // Handle call_rec update
+    if (call_rec !== undefined) {
+      updateFields.push('call_rec = ?');
+      updateValues.push(call_rec);
+    //   console.log('  ✅ Updating call_rec to:', call_rec);
+    } else {
+    //   console.log('  ⚠️ call_rec is undefined, not updating');
+    }
+    
+    // If nothing to update, return error
+    if (updateFields.length === 0) {
+      return res.status(400).json({ error: 'No fields to update' });
+    }
+    
+    // Add id to values
+    updateValues.push(id);
+    
+    // Log the final query
+    // console.log('  📝 SQL:', `UPDATE serving SET ${updateFields.join(', ')} WHERE id = ?`);
+    // console.log('  📝 Values:', updateValues);
+    
+    // Execute update
     const result = await dbRun(db,
-      'UPDATE serving SET status = ?, duration = ? WHERE id = ?',
-      [status || serving.status, finalDuration, id]
+      `UPDATE serving SET ${updateFields.join(', ')} WHERE id = ?`,
+      updateValues
     );
     
     if (result.changes === 0) {
       return res.status(404).json({ error: 'Serving record not found' });
     }
     
+    // console.log('  ✅ Update successful, changes:', result.changes);
+    
     res.json({ 
       message: 'Serving record updated', 
-      id, 
-      status: status || serving.status,
-      duration: finalDuration
+      id,
+      updated: { status, duration, call_rec }
     });
   } catch (err) {
+    console.error('  ❌ Error updating serving:', err);
     res.status(500).json({ error: err.message });
   }
 });
