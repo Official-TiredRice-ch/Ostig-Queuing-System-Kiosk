@@ -9,42 +9,102 @@
  */
 export function getApiBaseUrl(): string {
   // Check if we're running in a browser
-  if (typeof window !== 'undefined') {
+  if (typeof window !== 'undefined') { 
     const hostname = window.location.hostname;
+    console.log('🔍 Detecting hostname:', hostname);
     
     // If accessing via IP address (e.g., 192.168.1.13), use that IP for backend
-    if (hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      return `http://${hostname}:3000`;
+    if (hostname && hostname !== 'localhost' && hostname !== '127.0.0.1') {
+      const url = `http://${hostname}:3000`;
+      console.log('✅ Using network URL:', url);
+      return url;
     }
   }
   
   // Default to localhost for local development
+  console.log('✅ Using localhost URL');
   return 'http://localhost:3000';
 }
 
-// Export the base URL
-export const API_BASE_URL = getApiBaseUrl();
-
-// Export common API endpoints
+// Export common API endpoints - use getter functions to ensure fresh URL
 export const API_ENDPOINTS = {
-  ADMIN_LOGIN: `${API_BASE_URL}/api/admin/login`,
-  ADMIN_LIST: `${API_BASE_URL}/api/admin`,
-  ADMIN_CREATE: `${API_BASE_URL}/api/admin`,
-  ADMIN_UPDATE: (id: string) => `${API_BASE_URL}/api/admin/${id}`,
-  ADMIN_DELETE: (id: string) => `${API_BASE_URL}/api/admin/${id}`,
-
-  AUDIT_LOGS: `${API_BASE_URL}/api/audit-logs`,
-
-  TELLER_LIST: `${API_BASE_URL}/api/teller`,
-  TELLER_CREATE: `${API_BASE_URL}/api/teller`,
-  TELLER_UPDATE: (id: string) => `${API_BASE_URL}/api/teller/${id}`,
-  TELLER_DELETE: (id: string) => `${API_BASE_URL}/api/teller/${id}`,
-
-  SERVICES_LIST: `${API_BASE_URL}/api/services`,
-  SERVICES_CREATE: `${API_BASE_URL}/api/services`,
-  SERVICES_UPDATE: (id: string) => `${API_BASE_URL}/api/services/${id}`,
-  SERVICES_DELETE: (id: string) => `${API_BASE_URL}/api/services/${id}`,
-  SERVICES_TOGGLE: (id: string) => `${API_BASE_URL}/api/services/${id}/toggle`,
+  get ADMIN_LOGIN() { 
+    const url = `${getApiBaseUrl()}/api/admin/login`;
+    console.log('📍 ADMIN_LOGIN:', url);
+    return url;
+  },
+  get ADMIN_LIST() { 
+    const url = `${getApiBaseUrl()}/api/admin`;
+    console.log('📍 ADMIN_LIST:', url);
+    return url;
+  },
+  get ADMIN_CREATE() { 
+    const url = `${getApiBaseUrl()}/api/admin`;
+    console.log('📍 ADMIN_CREATE:', url);
+    return url;
+  },
+  ADMIN_UPDATE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/admin/${id}`;
+    console.log('📍 ADMIN_UPDATE:', url);
+    return url;
+  },
+  ADMIN_DELETE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/admin/${id}`;
+    console.log('📍 ADMIN_DELETE:', url);
+    return url;
+  },
+  get AUDIT_LOGS() { 
+    const url = `${getApiBaseUrl()}/api/audit-logs`;
+    console.log('📍 AUDIT_LOGS:', url);
+    return url;
+  },
+  get TELLER_LIST() { 
+    const url = `${getApiBaseUrl()}/api/teller`;
+    console.log('📍 TELLER_LIST:', url);
+    return url;
+  },
+  get TELLER_CREATE() { 
+    const url = `${getApiBaseUrl()}/api/teller`;
+    console.log('📍 TELLER_CREATE:', url);
+    return url;
+  },
+  TELLER_UPDATE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/teller/${id}`;
+    console.log('📍 TELLER_UPDATE:', url);
+    return url;
+  },
+  TELLER_DELETE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/teller/${id}`;
+    console.log('📍 TELLER_DELETE:', url);
+    return url;
+  },
+  get SERVICES_LIST() { 
+    const url = `${getApiBaseUrl()}/api/services`;
+    console.log('📍 SERVICES_LIST:', url);
+    return url;
+  },
+  get SERVICES_CREATE() { 
+    const url = `${getApiBaseUrl()}/api/services`;
+    console.log('📍 SERVICES_CREATE:', url);
+    return url;
+  },
+  SERVICES_UPDATE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/services/${id}`;
+    console.log('📍 SERVICES_UPDATE:', url);
+    return url;
+  },
+  SERVICES_DELETE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/services/${id}`;
+    console.log('📍 SERVICES_DELETE:', url);
+    return url;
+  },
+  SERVICES_TOGGLE: (id: string) => {
+    const url = `${getApiBaseUrl()}/api/services/${id}/toggle`;
+    console.log('📍 SERVICES_TOGGLE:', url);
+    return url;
+  },
 };
 
-console.log('API Base URL:', API_BASE_URL);
+// Log on module load
+console.log('🚀 API Config loaded');
+console.log('🌐 API Base URL:', getApiBaseUrl());
