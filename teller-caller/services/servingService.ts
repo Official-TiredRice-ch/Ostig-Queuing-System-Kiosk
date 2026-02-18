@@ -119,6 +119,20 @@ class ServingService {
     }
   }
 
+  // Update serving status
+  async updateServingStatus(id: number, status: string): Promise<void> {
+    try {
+      const endpoints = await getAPIEndpoints();
+      await apiRequest(`${endpoints.SERVING}/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ status }),
+      });
+    } catch (error) {
+      console.error('Error updating serving status:', error);
+      throw error;
+    }
+  }
+
   // Delete serving record
   async deleteServing(id: number): Promise<void> {
     try {

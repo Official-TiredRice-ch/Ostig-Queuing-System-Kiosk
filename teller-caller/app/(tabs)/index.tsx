@@ -20,6 +20,7 @@ import ForwardedComponent from '../../components/forwarded';
 import WaitingComponent from '../../components/waiting';
 import { servingService } from '../../services/servingService';
 import { heldService } from '../../services/heldService';
+import { queueService } from '../../services/queueService';
 import { useAuth } from '../../contexts/AuthContext';
 
 const { width, height } = Dimensions.get('window');
@@ -113,8 +114,9 @@ export default function HomeScreen() {
   const { teller } = useAuth(); // Get teller data from auth context
   const [counter] = useState(1);
   const [held, setHeld] = useState(0); // Changed to state that will be updated
-  const [forwarded] = useState(1);
-  const [waiting] = useState(4);
+  const [forwarded] = useState(0);
+  const [waiting, setWaiting] = useState(0); // Changed to state that will be updated
+  const [autoCallEnabled, setAutoCallEnabled] = useState(false); // Auto call state
   const [isStarted, setIsStarted] = useState(false);
   const [currentView, setCurrentView] = useState<ViewMode>('services');
   
@@ -175,15 +177,29 @@ export default function HomeScreen() {
     }
   };
   
+  // Fetch waiting count from queue
+  const fetchWaitingCount = async () => {
+    try {
+      const allQueue = await queueService.getAllQueue();
+      const waitingCount = allQueue.filter(item => item.status === 'waiting').length;
+      setWaiting(waitingCount);
+    } catch (error) {
+      console.error('Error fetching waiting count:', error);
+    }
+  };
+  
   // Fetch held count on mount and when teller changes
   useEffect(() => {
     fetchHeldCount();
+    fetchWaitingCount();
   }, [teller?.id]);
   
   // Refresh held count when switching to held view
   useEffect(() => {
     if (currentView === 'held') {
       fetchHeldCount();
+    } else if (currentView === 'waiting') {
+      fetchWaitingCount();
     }
   }, [currentView]);
   
@@ -372,6 +388,64 @@ export default function HomeScreen() {
     }
   };
 
+  const handleAutoCall = async () => {
+    if (isServing) {
+      Alert.alert('Already Serving', 'Please complete or cancel the current service before auto calling.');
+      return;
+    }
+
+    try {
+      const nextCustomer = await queueService.autoCallNext();
+      
+      if (!nextCustomer) {
+        Alert.alert('No Customers', 'No customers waiting in queue.');
+        return;
+      }
+
+      // Set start time FIRST before any async operations
+      const now = new Date();
+      const timeString = now.toLocaleTimeString('en-US', { 
+        hour: '2-digit', 
+        minute: '2-digit', 
+        hour12: true 
+      });
+      
+      // Update UI states IMMEDIATELY
+      setStartTimeDisplay(timeString);
+      setDuration('00:00');
+      setIsServing(true);
+      setCurrentCustomer({
+        name: nextCustomer.customer_name,
+        number: nextCustomer.service_number || `${nextCustomer.service_type}-${nextCustomer.id}`,
+        service: nextCustomer.service_type,
+      });
+      setStartTime(now);
+      setCallCount(0);
+      setIsStarted(false);
+      
+      // Then create serving record in background
+      try {
+        const serving = await servingService.createServing({
+          service_by: teller?.name || 'Teller',
+          service_type: nextCustomer.service_type,
+          service_ticket: nextCustomer.service_number || `${nextCustomer.service_type}-${nextCustomer.id}`,
+        });
+        
+        setServingId(serving.id);
+      } catch (error) {
+        console.error('Error creating serving record:', error);
+      }
+      
+      Alert.alert(
+        'Auto Call', 
+        `Calling ${nextCustomer.priority === 'priority' ? 'PRIORITY' : 'REGULAR'} customer\n${nextCustomer.service_number || nextCustomer.customer_name}\nService: ${nextCustomer.service_type}`
+      );
+    } catch (error) {
+      console.error('Error auto calling customer:', error);
+      Alert.alert('Error', 'Failed to auto call customer. Please try again.');
+    }
+  };
+
   const handleRegularCall = (serviceName: string) => {
     Alert.alert('Regular Call', `Calling regular customer for ${serviceName}`);
   };
@@ -383,11 +457,79 @@ export default function HomeScreen() {
   const renderMainContent = () => {
     switch (currentView) {
       case 'held':
-        return <HeldComponent />;
+        return (
+          <HeldComponent 
+            onCustomerResumed={async (customer) => {
+              // Set start time FIRST before any async operations
+              const now = new Date();
+              const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                hour12: true 
+              });
+              
+              // Update UI states IMMEDIATELY
+              setStartTimeDisplay(timeString);
+              setDuration('00:00');
+              setIsServing(true);
+              setCurrentCustomer(customer);
+              setStartTime(now);
+              setCallCount(0);
+              setIsStarted(false);
+              setServingId(customer.servingId);
+              
+              // Refresh held count
+              fetchHeldCount();
+              
+              // Switch back to services view
+              setCurrentView('services');
+            }}
+          />
+        );
       case 'forwarded':
         return <ForwardedComponent customers={forwardedCustomers} />;
       case 'waiting':
-        return <WaitingComponent customers={waitingCustomers} />;
+        return (
+          <WaitingComponent 
+            onCustomerCalled={async (customer) => {
+              // Set start time FIRST before any async operations
+              const now = new Date();
+              const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                hour12: true 
+              });
+              
+              // Update UI states IMMEDIATELY
+              setStartTimeDisplay(timeString);
+              setDuration('00:00');
+              setIsServing(true);
+              setCurrentCustomer(customer);
+              setStartTime(now);
+              setCallCount(0);
+              setIsStarted(false);
+              
+              // Then create serving record in background
+              try {
+                const serving = await servingService.createServing({
+                  service_by: teller?.name || 'Teller',
+                  service_type: customer.service,
+                  service_ticket: customer.number,
+                });
+                
+                setServingId(serving.id);
+              } catch (error) {
+                console.error('Error creating serving record:', error);
+              }
+              
+              // Refresh waiting count
+              fetchWaitingCount();
+              
+              // Switch back to services view
+              setCurrentView('services');
+            }}
+          />
+        );
       default:
         return (
           <ServicesComponent 
@@ -500,13 +642,16 @@ export default function HomeScreen() {
             <Text style={styles.statusLabel}>Waiting</Text>
             <Text style={styles.statusNumber}>{waiting}</Text>      
           </TouchableOpacity>
-          <View style={[styles.statusCard, styles.autoCallCard]}>
+          <TouchableOpacity 
+            style={[styles.statusCard, styles.autoCallCard]}
+            onPress={handleAutoCall}
+          >
             <View style={styles.statusIcon}>
               <Ionicons name="repeat-outline" size={fontSize(wp(4.5))} color="#fff" />
             </View>
             <Text style={styles.statusLabel}>Auto Call</Text>
-            <Text style={styles.statusNumber}>ON</Text>
-          </View>
+            <Text style={styles.statusNumber}>{autoCallEnabled ? 'ON' : 'TAP'}</Text>
+          </TouchableOpacity>
         </View>
 
         {/* Main Content Area */}

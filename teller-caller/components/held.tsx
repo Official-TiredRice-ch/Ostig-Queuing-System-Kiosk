@@ -14,6 +14,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { heldService, HeldServiceRecord } from '../services/heldService';
+import { servingService } from '../services/servingService';
 
 const { width } = Dimensions.get('window');
 
@@ -69,7 +70,11 @@ const spacing = (base: number) => {
   return isAndroid ? normalize(size * 1.05) : normalize(size);
 };
 
-export default function HeldComponent() {
+interface HeldProps {
+  onCustomerResumed?: (customer: { name: string; number: string; service: string; servingId: number }) => void;
+}
+
+export default function HeldComponent({ onCustomerResumed }: HeldProps) {
   const { teller } = useAuth();
   const [heldCustomers, setHeldCustomers] = useState<HeldServiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,8 +110,32 @@ export default function HeldComponent() {
     Alert.alert('Forward', `Forwarding ${customer.service_ticket} from ${customer.service_name}`);
   };
 
-  const handleResumeCustomer = (customer: HeldServiceRecord) => {
-    Alert.alert('Resume', `Resuming service for ${customer.service_ticket} from ${customer.service_name}`);
+  const handleResumeCustomer = async (customer: HeldServiceRecord) => {
+    try {
+      // Delete the held record
+      await heldService.deleteHeld(customer.id);
+      
+      // Update serving status back to 'serving'
+      await servingService.updateServingStatus(customer.serving_id, 'serving');
+      
+      // Notify parent component to resume serving
+      if (onCustomerResumed) {
+        onCustomerResumed({
+          name: customer.held_by,
+          number: customer.service_ticket,
+          service: customer.service_name,
+          servingId: customer.serving_id,
+        });
+      }
+      
+      // Refresh the list
+      fetchHeldServices();
+      
+      Alert.alert('Service Resumed', `Resuming service for ${customer.service_ticket}`);
+    } catch (error) {
+      console.error('Error resuming service:', error);
+      Alert.alert('Error', 'Failed to resume service. Please try again.');
+    }
   };
 
   if (loading) {

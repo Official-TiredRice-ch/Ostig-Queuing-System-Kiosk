@@ -1,6 +1,41 @@
 const express = require('express');
 const router = express.Router();
 
+// Get next customer in queue (for Auto Call) - MUST be before other GET routes
+router.get('/next', (req, res) => {
+  const db = req.app.locals.db;
+  
+  console.log('📞 GET /queue/next - Auto Call request');
+  
+  // Get the next customer: priority first, then by created_at, status must be 'waiting'
+  db.get(`
+    SELECT * FROM queue 
+    WHERE status = 'waiting'
+    ORDER BY 
+      CASE priority 
+        WHEN 'priority' THEN 1 
+        WHEN 'regular' THEN 2 
+      END,
+      created_at ASC
+    LIMIT 1
+  `, (err, row) => {
+    if (err) {
+      console.error('❌ Database error:', err);
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    
+    if (!row) {
+      console.log('⚠️ No customers waiting in queue');
+      res.status(404).json({ error: 'No customers waiting in queue' });
+      return;
+    }
+    
+    console.log('✅ Found next customer:', row);
+    res.json(row);
+  });
+});
+
 // Get all queue items
 router.get('/', (req, res) => {
   const db = req.app.locals.db;

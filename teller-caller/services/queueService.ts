@@ -150,6 +150,44 @@ class QueueService {
       throw error;
     }
   }
+
+  // Get next customer in queue (Auto Call - priority first, then by created_at)
+  async getNextCustomer(): Promise<QueueItem | null> {
+    try {
+      const endpoints = await getAPIEndpoints();
+      const url = `${endpoints.QUEUE}/next`;
+      console.log('🔍 Fetching next customer from:', url);
+      
+      const data = await apiRequest(url);
+      return data;
+    } catch (error: any) {
+      console.error('❌ Error getting next customer:', error);
+      
+      // Check if it's a 404 (no customers waiting)
+      if (error.message?.includes('404') || error.message?.includes('No customers waiting')) {
+        return null;
+      }
+      
+      throw error;
+    }
+  }
+
+  // Auto call next customer (priority first, then by created_at)
+  async autoCallNext(): Promise<QueueItem | null> {
+    try {
+      const nextCustomer = await this.getNextCustomer();
+      
+      if (nextCustomer) {
+        await this.updateQueueStatus(nextCustomer.id, 'serving');
+        return { ...nextCustomer, status: 'serving' };
+      }
+      
+      return null;
+    } catch (error) {
+      console.error('Error auto calling next customer:', error);
+      throw error;
+    }
+  }
 }
 
 export const queueService = new QueueService();
