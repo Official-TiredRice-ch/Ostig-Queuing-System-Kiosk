@@ -70,9 +70,10 @@ const spacing = (base: number) => {
 
 interface WaitingProps {
   onCustomerCalled?: (customer: { name: string; number: string; service: string; queueId: number }) => void;
+  isServing?: boolean;
 }
 
-export default function WaitingComponent({ onCustomerCalled }: WaitingProps) {
+export default function WaitingComponent({ onCustomerCalled, isServing = false }: WaitingProps) {
   const [waitingCustomers, setWaitingCustomers] = useState<QueueItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [currentTime, setCurrentTime] = useState(new Date());
@@ -124,6 +125,12 @@ export default function WaitingComponent({ onCustomerCalled }: WaitingProps) {
   };
 
   const handleCallNext = async (customer: QueueItem) => {
+    // Check if already serving
+    if (isServing) {
+      Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+      return;
+    }
+
     try {
       // Update queue status to serving
       await queueService.updateQueueStatus(customer.id, 'serving');

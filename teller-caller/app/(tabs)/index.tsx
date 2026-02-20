@@ -18,9 +18,11 @@ import ServicesComponent from '../../components/services';
 import HeldComponent from '../../components/held';
 import ForwardedComponent from '../../components/forwarded';
 import WaitingComponent from '../../components/waiting';
+import ForwardModal from '../../components/ForwardModal';
 import { servingService } from '../../services/servingService';
 import { heldService } from '../../services/heldService';
 import { queueService } from '../../services/queueService';
+import { forwardService } from '../../services/forwardService';
 import { useAuth } from '../../contexts/AuthContext';
 
 const { width, height } = Dimensions.get('window');
@@ -114,11 +116,13 @@ export default function HomeScreen() {
   const { teller } = useAuth(); // Get teller data from auth context
   const [counter] = useState(1);
   const [held, setHeld] = useState(0); // Changed to state that will be updated
-  const [forwarded] = useState(0);
+  const [forwarded, setForwarded] = useState(0); // Changed to state that will be updated
   const [waiting, setWaiting] = useState(0); // Changed to state that will be updated
   const [autoCallEnabled, setAutoCallEnabled] = useState(false); // Auto call state
   const [isStarted, setIsStarted] = useState(false);
   const [currentView, setCurrentView] = useState<ViewMode>('services');
+  const [showForwardModal, setShowForwardModal] = useState(false); // Forward modal state
+  const [heldCustomerToForward, setHeldCustomerToForward] = useState<any>(null); // Held customer for forwarding
   
   // Serving status state
   const [isServing, setIsServing] = useState(false);
@@ -143,10 +147,6 @@ export default function HomeScreen() {
   const [heldCustomers] = useState<CustomerData[]>([
     { id: '1', number: 'L6', service: 'LABORATORY', waitTime: '5 min' },
     { id: '2', number: 'O4', service: 'OPD', waitTime: '3 min' },
-  ]);
-
-  const [forwardedCustomers] = useState<CustomerData[]>([
-    { id: '1', number: 'C2', service: 'CASHIER', waitTime: '2 min' },
   ]);
 
   const [waitingCustomers] = useState<CustomerData[]>([
@@ -188,10 +188,34 @@ export default function HomeScreen() {
     }
   };
   
+  // Fetch forwarded count from forward service (filtered by teller name)
+  const fetchForwardedCount = async () => {
+    if (!teller?.name) return;
+    
+    try {
+      const allForwarded = await forwardService.getAllForward(teller.name);
+      setForwarded(allForwarded.length);
+    } catch (error) {
+      console.error('Error fetching forwarded count:', error);
+    }
+  };
+  
   // Fetch held count on mount and when teller changes
   useEffect(() => {
     fetchHeldCount();
     fetchWaitingCount();
+    fetchForwardedCount();
+  }, [teller?.id]);
+  
+  // Auto-refresh counts every 10 seconds
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchHeldCount();
+      fetchWaitingCount();
+      fetchForwardedCount();
+    }, 10000); // Refresh every 10 seconds
+    
+    return () => clearInterval(interval);
   }, [teller?.id]);
   
   // Refresh held count when switching to held view
@@ -200,6 +224,8 @@ export default function HomeScreen() {
       fetchHeldCount();
     } else if (currentView === 'waiting') {
       fetchWaitingCount();
+    } else if (currentView === 'forwarded') {
+      fetchForwardedCount();
     }
   }, [currentView]);
   
@@ -305,8 +331,72 @@ export default function HomeScreen() {
     }
   };
 
-  const handleNext = () => {
-    Alert.alert('Forwarding', 'Forward customer to another Teller');
+  const handleForward = () => {
+    if (!isServing || !currentCustomer) {
+      Alert.alert('No Active Service', 'There is no customer being served currently.');
+      return;
+    }
+    
+    setShowForwardModal(true);
+  };
+
+  const handleForwardSubmit = async (tellerName: string, message: string) => {
+    try {
+      // Check if forwarding from held or from active serving
+      if (heldCustomerToForward) {
+        // Forwarding from held
+        await forwardService.createForward({
+          forward_by: teller?.name || 'Teller',
+          service_id: heldCustomerToForward.serving_id,
+          service_ticket: heldCustomerToForward.service_ticket,
+          service_type: heldCustomerToForward.service_name,
+          message: message,
+          group_by: tellerName,
+          waiting_time: heldCustomerToForward.waiting_time,
+        });
+        
+        // Delete the held record
+        await heldService.deleteHeld(heldCustomerToForward.id);
+        
+        // Refresh held count
+        fetchHeldCount();
+        
+        // Clear held customer
+        setHeldCustomerToForward(null);
+        
+        Alert.alert('Service Forwarded', `Customer ${heldCustomerToForward.service_ticket} has been forwarded to ${tellerName}.`);
+      } else if (isServing && servingId && currentCustomer && startTime) {
+        // Forwarding from active serving
+        const now = new Date();
+        const waitingTimeSeconds = Math.floor((now.getTime() - startTime.getTime()) / 1000);
+        const waitingTimeFormatted = `${Math.floor(waitingTimeSeconds / 60)}m ${waitingTimeSeconds % 60}s`;
+        
+        await forwardService.createForward({
+          forward_by: teller?.name || 'Teller',
+          service_id: servingId,
+          service_ticket: currentCustomer.number,
+          service_type: currentCustomer.service,
+          message: message,
+          group_by: tellerName,
+          waiting_time: waitingTimeFormatted,
+        });
+        
+        // Reset serving states
+        setIsServing(false);
+        setCurrentCustomer(null);
+        setServingId(null);
+        setStartTime(null);
+        setStartTimeDisplay('--');
+        setDuration('00:00');
+        setCallCount(0);
+        setIsStarted(false);
+        
+        Alert.alert('Service Forwarded', `Customer ${currentCustomer.number} has been forwarded to ${tellerName}.`);
+      }
+    } catch (error) {
+      console.error('Error forwarding service:', error);
+      Alert.alert('Error', 'Failed to forward service. Please try again.');
+    }
   };
 
   const handleCancel = async () => {
@@ -390,7 +480,7 @@ export default function HomeScreen() {
 
   const handleAutoCall = async () => {
     if (isServing) {
-      Alert.alert('Already Serving', 'Please complete or cancel the current service before auto calling.');
+      Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
       return;
     }
 
@@ -460,6 +550,12 @@ export default function HomeScreen() {
         return (
           <HeldComponent 
             onCustomerResumed={async (customer) => {
+              // Check if already serving
+              if (isServing) {
+                Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before resuming another customer.');
+                return;
+              }
+              
               // Set start time FIRST before any async operations
               const now = new Date();
               const timeString = now.toLocaleTimeString('en-US', { 
@@ -484,14 +580,74 @@ export default function HomeScreen() {
               // Switch back to services view
               setCurrentView('services');
             }}
+            onCustomerForwarded={(customer) => {
+              setHeldCustomerToForward(customer);
+              setShowForwardModal(true);
+            }}
           />
         );
       case 'forwarded':
-        return <ForwardedComponent customers={forwardedCustomers} />;
+        return (
+          <ForwardedComponent 
+            tellerName={teller?.name}
+            isServing={isServing}
+            onCountUpdate={(count) => setForwarded(count)}
+            onCustomerCalled={async (customer) => {
+              // Check if already serving
+              if (isServing) {
+                Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+                return;
+              }
+              
+              // Set start time FIRST before any async operations
+              const now = new Date();
+              const timeString = now.toLocaleTimeString('en-US', { 
+                hour: '2-digit', 
+                minute: '2-digit', 
+                hour12: true 
+              });
+              
+              // Update UI states IMMEDIATELY
+              setStartTimeDisplay(timeString);
+              setDuration('00:00');
+              setIsServing(true);
+              setCurrentCustomer(customer);
+              setStartTime(now);
+              setCallCount(0);
+              setIsStarted(false);
+              
+              // Then create serving record in background
+              try {
+                const serving = await servingService.createServing({
+                  service_by: teller?.name || 'Teller',
+                  service_type: customer.service,
+                  service_ticket: customer.number,
+                });
+                
+                setServingId(serving.id);
+              } catch (error) {
+                console.error('Error creating serving record:', error);
+              }
+              
+              // Refresh forwarded count
+              fetchForwardedCount();
+              
+              // Switch back to services view
+              setCurrentView('services');
+            }}
+          />
+        );
       case 'waiting':
         return (
           <WaitingComponent 
+            isServing={isServing}
             onCustomerCalled={async (customer) => {
+              // Check if already serving
+              if (isServing) {
+                Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+                return;
+              }
+              
               // Set start time FIRST before any async operations
               const now = new Date();
               const timeString = now.toLocaleTimeString('en-US', { 
@@ -533,7 +689,14 @@ export default function HomeScreen() {
       default:
         return (
           <ServicesComponent 
+            isServing={isServing}
             onCustomerCalled={async (customer) => {
+              // Check if already serving
+              if (isServing) {
+                Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+                return;
+              }
+              
               // Set start time FIRST before any async operations
               const now = new Date();
               const timeString = now.toLocaleTimeString('en-US', { 
@@ -710,7 +873,7 @@ export default function HomeScreen() {
 
           <TouchableOpacity 
             style={[styles.actionButton, styles.nextButton]}
-            onPress={handleNext}
+            onPress={handleForward}
           >
             <Ionicons name="play-forward" size={fontSize(wp(5))} color="#fff" />
             <Text style={styles.actionButtonText}>Forward</Text>
@@ -733,6 +896,19 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Forward Modal */}
+      <ForwardModal
+        visible={showForwardModal}
+        onClose={() => {
+          setShowForwardModal(false);
+          setHeldCustomerToForward(null);
+        }}
+        onForward={handleForwardSubmit}
+        customerNumber={heldCustomerToForward?.service_ticket || currentCustomer?.number || ''}
+        waitingTime={heldCustomerToForward?.waiting_time || duration}
+        currentTellerName={teller?.name}
+      />
     </SafeAreaView>
   );
 }

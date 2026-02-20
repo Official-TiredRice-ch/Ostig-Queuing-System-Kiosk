@@ -39,16 +39,9 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const checkAuthStatus = async () => {
     try {
-      const [token, tellerDataString] = await AsyncStorage.multiGet(['userToken', 'tellerData']);
-      
-      if (token[1] && tellerDataString[1]) {
-        const tellerData = JSON.parse(tellerDataString[1]);
-        setTeller(tellerData);
-        setIsAuthenticated(true);
-      } else {
-        setIsAuthenticated(false);
-        setTeller(null);
-      }
+      // Don't check for saved tokens - always require fresh login
+      setIsAuthenticated(false);
+      setTeller(null);
     } catch (error) {
       console.error('Error checking auth status:', error);
       setIsAuthenticated(false);
@@ -60,15 +53,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const login = async (tellerData: TellerData) => {
     try {
-      await AsyncStorage.multiSet([
-        ['userToken', 'teller_authenticated'],
-        ['userId', tellerData.id.toString()],
-        ['username', tellerData.username],
-        ['tellerName', tellerData.name],
-        ['tellerData', JSON.stringify(tellerData)],
-        ['loginTime', new Date().toISOString()],
-      ]);
-
+      // Don't save to AsyncStorage - session only lasts while app is open
       setTeller(tellerData);
       setIsAuthenticated(true);
     } catch (error) {
@@ -79,6 +64,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
   const logout = async () => {
     try {
+      // Clear any existing storage (just in case)
       await AsyncStorage.multiRemove([
         'userToken',
         'userId',

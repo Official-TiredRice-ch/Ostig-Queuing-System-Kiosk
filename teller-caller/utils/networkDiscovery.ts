@@ -14,8 +14,8 @@ const COMMON_PORTS = [3000, 3001, 8000, 8080];
 const NETWORK_TIMEOUT = 1000; // Reduced for faster parallel scanning
 
 // Concurrent scanning settings
-const CONCURRENT_SCANS = 40; // Test 10 IPs at the same time
-const BATCH_DELAY = 1000; // Small delay between batches to avoid overwhelming the network
+const CONCURRENT_SCANS = 30; // Test 10 IPs at the same time
+const BATCH_DELAY = 500; // Small delay between batches to avoid overwhelming the network
 
 interface ServerInfo {
   ip: string;

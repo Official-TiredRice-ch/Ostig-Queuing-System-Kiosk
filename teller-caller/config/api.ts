@@ -54,6 +54,7 @@ export const getAPIEndpoints = async () => {
     QUEUE_STATS_BY_SERVICE: `${baseUrl}/queue/stats/by-service`,
     SERVING: `${baseUrl}/serving`,
     HELD: `${baseUrl}/held`,
+    FORWARD: `${baseUrl}/forward`,
     AUDIT_LOGS: `${baseUrl}/audit-logs`,
     HEALTH: `${await getBackendURL()}/health`,
     DISCOVERY: `${await getBackendURL()}/api/discovery`,

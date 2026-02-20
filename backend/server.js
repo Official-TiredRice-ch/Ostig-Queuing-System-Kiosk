@@ -66,6 +66,7 @@ const tellerRoutes = require('./routes/teller');
 const servicesRoutes = require('./routes/services');
 const servingRoutes = require('./routes/serving');
 const heldRoutes = require('./routes/held');
+const forwardRoutes = require('./routes/forward');
 app.use('/api/queue', queueRoutes);
 app.use('/api/discovery', discoveryRoutes);
 app.use('/api/tickets', ticketRoutes);
@@ -75,6 +76,7 @@ app.use('/api/teller', tellerRoutes);
 app.use('/api/services', servicesRoutes);
 app.use('/api/serving', servingRoutes);
 app.use('/api/held', heldRoutes);
+app.use('/api/forward', forwardRoutes);
 
 // Test discovery route directly
 app.get('/api/test-discovery', (req, res) => {

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   Text,
@@ -9,8 +9,10 @@ import {
   Alert,
   PixelRatio,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { forwardService, ForwardServiceRecord } from '../services/forwardService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -68,32 +70,103 @@ const spacing = (base: number) => {
   return isAndroid ? normalize(size * 1.05) : normalize(size);
 };
 
-interface ForwardedCustomer {
-  id: string;
-  number: string;
-  service: string;
-  waitTime: string;
-}
-
 interface ForwardedProps {
-  customers: ForwardedCustomer[];
+  onCountUpdate?: (count: number) => void;
+  tellerName?: string; // Add teller name prop
+  isServing?: boolean; // Add isServing prop for double-serving check
+  onCustomerCalled?: (customer: { name: string; number: string; service: string; forwardId: number }) => void;
 }
 
-export default function ForwardedComponent({ customers }: ForwardedProps) {
-  const handleCallCustomer = (customer: ForwardedCustomer) => {
-    Alert.alert('Call', `Calling ${customer.number} from ${customer.service}`);
+export default function ForwardedComponent({ onCountUpdate, tellerName, isServing = false, onCustomerCalled }: ForwardedProps) {
+  const [forwardedServices, setForwardedServices] = useState<ForwardServiceRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Fetch forwarded services from database (filtered by teller name)
+  const fetchForwardedServices = async () => {
+    try {
+      // Only fetch forwards where group_by matches the teller's name
+      const data = await forwardService.getAllForward(tellerName);
+      setForwardedServices(data);
+      
+      // Update count in parent
+      if (onCountUpdate) {
+        onCountUpdate(data.length);
+      }
+    } catch (error) {
+      console.error('Error fetching forwarded services:', error);
+      Alert.alert('Error', 'Failed to load forwarded services');
+    } finally {
+      setLoading(false);
+    }
   };
+
+  // Fetch on mount and when teller name changes
+  useEffect(() => {
+    if (tellerName) {
+      fetchForwardedServices();
+    }
+  }, [tellerName]);
+
+  const handleCallCustomer = async (customer: ForwardServiceRecord) => {
+    // Check if already serving
+    if (isServing) {
+      Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+      return;
+    }
+
+    try {
+      // Delete the forward record
+      await forwardService.deleteForward(customer.id);
+      
+      // Notify parent component to start serving
+      if (onCustomerCalled) {
+        onCustomerCalled({
+          name: customer.service_ticket,
+          number: customer.service_ticket,
+          service: customer.service_type,
+          forwardId: customer.id,
+        });
+      }
+      
+      // Refresh the list
+      fetchForwardedServices();
+      
+      Alert.alert('Calling Customer', `Now serving forwarded customer ${customer.service_ticket}`);
+    } catch (error) {
+      console.error('Error calling forwarded customer:', error);
+      Alert.alert('Error', 'Failed to call customer. Please try again.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <View style={styles.loadingContainer}>
+        <ActivityIndicator size="large" color="#7c3aed" />
+        <Text style={styles.loadingText}>Loading...</Text>
+      </View>
+    );
+  }
+
+  if (forwardedServices.length === 0) {
+    return (
+      <View style={styles.emptyContainer}>
+        <Ionicons name="arrow-forward-outline" size={fontSize(wp(15))} color="#cbd5e1" />
+        <Text style={styles.emptyText}>No forwarded services</Text>
+        <Text style={styles.emptySubText}>Forwarded services will appear here</Text>
+      </View>
+    );
+  }
 
   return (
     <ScrollView style={styles.servicesContainer} showsVerticalScrollIndicator={false}>
-      {customers.map((customer) => (
+      {forwardedServices.map((customer) => (
         <View key={customer.id} style={styles.serviceCard}>
           {/* Customer Header */}
           <View style={styles.serviceHeaderSection}>
             <View style={styles.serviceTitleContainer}>
-              <Text style={styles.serviceName}>{customer.number}</Text>
+              <Text style={styles.serviceName}>{customer.service_ticket}</Text>
               <View style={styles.serviceBadge}>
-                <Text style={styles.serviceBadgeText}>Wait Time: {customer.waitTime}</Text>
+                <Text style={styles.serviceBadgeText}>Wait: {customer.waiting_time || 'N/A'}</Text>
               </View>
             </View>
           </View>
@@ -102,14 +175,28 @@ export default function ForwardedComponent({ customers }: ForwardedProps) {
           <View style={styles.statsSection}>
             <View style={styles.statCard}>
               <Ionicons name="business" size={fontSize(wp(3.5))} color="#1d4ed8" />
-              <Text style={styles.statNumber}>{customer.service}</Text>
+              <Text style={styles.statNumber}>{customer.service_type}</Text>
               <Text style={styles.statLabel}>Service</Text>
             </View>
             <View style={styles.statCard}>
               <Ionicons name="arrow-forward" size={fontSize(wp(3.5))} color="#7c3aed" />
-              <Text style={styles.statNumber}>FORWARDED</Text>
-              <Text style={styles.statLabel}>Status</Text>
+              <Text style={styles.statNumber}>{customer.forward_by}</Text>
+              <Text style={styles.statLabel}>Forwarded By</Text>
             </View>
+          </View>
+          
+          {/* Message Section */}
+          {customer.message && (
+            <View style={styles.messageSection}>
+              <Ionicons name="chatbox-outline" size={fontSize(wp(3))} color="#64748b" />
+              <Text style={styles.messageText}>Message: {customer.message}</Text>
+            </View>
+          )}
+          
+          {/* Forwarded To Section */}
+          <View style={styles.forwardedToSection}>
+            <Ionicons name="person-outline" size={fontSize(wp(3))} color="#7c3aed" />
+            <Text style={styles.forwardedToText}>Forwarded to: {customer.group_by}</Text>
           </View>
           
           {/* Action Buttons */}
@@ -128,6 +215,36 @@ export default function ForwardedComponent({ customers }: ForwardedProps) {
 }
 
 const styles = StyleSheet.create({
+  loadingContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+  },
+  loadingText: {
+    marginTop: spacing(2),
+    fontSize: fontSize(wp(3.5)),
+    color: '#64748b',
+  },
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#f8fafc',
+    paddingHorizontal: spacing(4),
+  },
+  emptyText: {
+    fontSize: fontSize(wp(5)),
+    fontWeight: '600',
+    color: '#64748b',
+    marginTop: spacing(3),
+  },
+  emptySubText: {
+    fontSize: fontSize(wp(3)),
+    color: '#94a3b8',
+    marginTop: spacing(1),
+    textAlign: 'center',
+  },
   servicesContainer: {
     flex: 1,
     paddingHorizontal: spacing(3),
@@ -234,6 +351,36 @@ const styles = StyleSheet.create({
     color: '#fff',
     fontSize: fontSize(wp(3.5)),
     padding: 5,
+    fontWeight: '600',
+  },
+  messageSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(1.5),
+    backgroundColor: '#f1f5f9',
+    padding: spacing(2),
+    borderRadius: spacing(2),
+    marginBottom: spacing(2),
+  },
+  messageText: {
+    flex: 1,
+    fontSize: fontSize(wp(3)),
+    color: '#475569',
+    fontStyle: 'italic',
+  },
+  forwardedToSection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing(1.5),
+    backgroundColor: '#ede9fe',
+    padding: spacing(2),
+    borderRadius: spacing(2),
+    marginBottom: spacing(2),
+  },
+  forwardedToText: {
+    flex: 1,
+    fontSize: fontSize(wp(3)),
+    color: '#7c3aed',
     fontWeight: '600',
   },
 });

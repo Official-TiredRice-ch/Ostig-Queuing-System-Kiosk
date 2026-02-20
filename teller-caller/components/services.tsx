@@ -81,12 +81,14 @@ interface ServicesProps {
   services?: ServiceData[];
   onCustomerCalled?: (customer: { name: string; number: string; service: string }) => void;
   onServiceCompleted?: () => void;
+  isServing?: boolean; // Add isServing prop
 }
 
 export default function ServicesComponent({ 
   services: propServices, 
   onCustomerCalled,
-  onServiceCompleted 
+  onServiceCompleted,
+  isServing = false, // Default to false
 }: ServicesProps) {
   const [services, setServices] = useState<ServiceData[]>(propServices || []);
   const [loading, setLoading] = useState(false);
@@ -119,6 +121,12 @@ export default function ServicesComponent({
   }, []);
 
   const handleRegularCall = async (serviceName: string) => {
+    // Check if already serving
+    if (isServing) {
+      Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+      return;
+    }
+
     try {
       setLoading(true);
       const customer = await queueService.callNextRegular(serviceName);
@@ -165,6 +173,12 @@ export default function ServicesComponent({
   };
 
   const handlePriorityCall = async (serviceName: string) => {
+    // Check if already serving
+    if (isServing) {
+      Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before calling another customer.');
+      return;
+    }
+
     try {
       setLoading(true);
       const customer = await queueService.callNextPriority(serviceName);

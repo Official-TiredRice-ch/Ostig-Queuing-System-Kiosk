@@ -72,9 +72,10 @@ const spacing = (base: number) => {
 
 interface HeldProps {
   onCustomerResumed?: (customer: { name: string; number: string; service: string; servingId: number }) => void;
+  onCustomerForwarded?: (customer: HeldServiceRecord) => void;
 }
 
-export default function HeldComponent({ onCustomerResumed }: HeldProps) {
+export default function HeldComponent({ onCustomerResumed, onCustomerForwarded }: HeldProps) {
   const { teller } = useAuth();
   const [heldCustomers, setHeldCustomers] = useState<HeldServiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -107,7 +108,9 @@ export default function HeldComponent({ onCustomerResumed }: HeldProps) {
   }, [teller?.id]);
 
   const handleForwardCustomer = (customer: HeldServiceRecord) => {
-    Alert.alert('Forward', `Forwarding ${customer.service_ticket} from ${customer.service_name}`);
+    if (onCustomerForwarded) {
+      onCustomerForwarded(customer);
+    }
   };
 
   const handleResumeCustomer = async (customer: HeldServiceRecord) => {
