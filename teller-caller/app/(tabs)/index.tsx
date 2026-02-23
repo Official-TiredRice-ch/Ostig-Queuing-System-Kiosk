@@ -355,6 +355,9 @@ export default function HomeScreen() {
           waiting_time: heldCustomerToForward.waiting_time,
         });
         
+        // Update serving status to forwarded
+        await servingService.updateServingStatus(heldCustomerToForward.serving_id, 'forwarded');
+        
         // Delete the held record
         await heldService.deleteHeld(heldCustomerToForward.id);
         
@@ -380,6 +383,9 @@ export default function HomeScreen() {
           group_by: tellerName,
           waiting_time: waitingTimeFormatted,
         });
+        
+        // Update serving status to forwarded
+        await servingService.updateServingStatus(servingId, 'forwarded');
         
         // Reset serving states
         setIsServing(false);
