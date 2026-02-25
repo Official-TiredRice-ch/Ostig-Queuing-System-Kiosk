@@ -53,6 +53,17 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "expo-navigation-bar": {
+        "position": "absolute",
+        "visibility": "hidden"
+      },
+      "eas": {
+        "projectId": "36efb3eb-bf2c-4fc3-8994-43178680129c"
+      }
+    },
+    "owner": "tiredrice123"
   }
 }
