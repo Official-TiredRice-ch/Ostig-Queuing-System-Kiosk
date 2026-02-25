@@ -105,43 +105,64 @@ export const apiRequest = async (url: string, options: RequestInit = {}) => {
 
   try {
     console.log(`🌐 API Request: ${options.method || 'GET'} ${url}`);
+    console.log(`📱 Request headers:`, defaultOptions.headers);
     
-    // Create timeout promise
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error('Request timeout')), timeoutMs);
-    });
+    // Create abort controller for timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      console.log(`⏱️ Request timeout after ${timeoutMs}ms`);
+      controller.abort();
+    }, timeoutMs);
     
-    // Race between fetch and timeout
-    const response = await Promise.race([
-      fetch(url, defaultOptions),
-      timeoutPromise
-    ]);
-    
-    // Check content type before parsing
-    const contentType = response.headers.get('content-type');
-    
-    if (!contentType || !contentType.includes('application/json')) {
-      const text = await response.text();
-      console.error(`❌ API Error: Expected JSON but got ${contentType}`);
-      console.error(`Response preview: ${text.substring(0, 200)}`);
-      throw new Error(`Server returned ${contentType} instead of JSON. The endpoint may not exist or there's a server error.`);
-    }
-    
-    const data = await response.json();
+    try {
+      const response = await fetch(url, {
+        ...defaultOptions,
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeoutId);
+      
+      console.log(`📡 Response status: ${response.status}`);
+      console.log(`📡 Response headers:`, response.headers);
+      
+      // Check content type before parsing
+      const contentType = response.headers.get('content-type');
+      console.log(`📄 Content-Type: ${contentType}`);
+      
+      if (!contentType || !contentType.includes('application/json')) {
+        const text = await response.text();
+        console.error(`❌ API Error: Expected JSON but got ${contentType}`);
+        console.error(`Response preview: ${text.substring(0, 200)}`);
+        throw new Error(`Server returned ${contentType} instead of JSON. The endpoint may not exist or there's a server error.`);
+      }
+      
+      const data = await response.json();
 
-    if (!response.ok) {
-      console.error(`❌ API Error: ${response.status} - ${data.error || 'Unknown error'}`);
-      throw new Error(data.error || `HTTP error! status: ${response.status}`);
-    }
+      if (!response.ok) {
+        console.error(`❌ API Error: ${response.status} - ${data.error || 'Unknown error'}`);
+        throw new Error(data.error || `HTTP error! status: ${response.status}`);
+      }
 
-    console.log(`✅ API Success: ${options.method || 'GET'} ${url}`);
-    return data;
-  } catch (error) {
+      console.log(`✅ API Success: ${options.method || 'GET'} ${url}`);
+      return data;
+    } catch (fetchError: any) {
+      clearTimeout(timeoutId);
+      
+      if (fetchError.name === 'AbortError') {
+        console.error(`⏱️ Request aborted due to timeout`);
+        throw new Error(`Request timeout after ${timeoutMs}ms. Server may be slow or unreachable.`);
+      }
+      
+      throw fetchError;
+    }
+  } catch (error: any) {
     console.error('❌ API Request Error:', error);
+    console.error('❌ Error name:', error.name);
+    console.error('❌ Error message:', error.message);
     
     // Provide more specific error messages
-    if (error instanceof TypeError && error.message.includes('Network request failed')) {
-      throw new Error('Unable to connect to server. Please check your network connection and ensure the backend server is running.');
+    if (error.message.includes('Network request failed') || error.message.includes('Failed to fetch')) {
+      throw new Error(`Unable to connect to server at ${url}. Please check:\n1. Backend server is running\n2. Both devices on same WiFi\n3. IP address is correct (${url.split(':')[1].replace('//', '')})\n4. Firewall allows connections`);
     }
     
     throw error;
