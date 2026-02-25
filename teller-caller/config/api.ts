@@ -1,12 +1,16 @@
 // API Configuration for Teller Caller App
 
 import { autoDiscoverAPI } from '../utils/networkDiscovery';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Default backend configuration (fallback)
 const DEFAULT_IP = '192.168.1.100'; // Replace with your actual IP
 const DEFAULT_PORT = 3000;
 
-// Get the backend URL (with auto-discovery)
+// Storage key for saved backend URL
+const BACKEND_URL_KEY = '@backend_url';
+
+// Get the backend URL (with auto-discovery and persistence)
 let cachedBaseUrl: string | null = null;
 
 const getBackendURL = async (): Promise<string> => {
@@ -16,13 +20,38 @@ const getBackendURL = async (): Promise<string> => {
   }
 
   try {
-    // Try auto-discovery first
+    // First, check if we have a saved URL from previous successful connection
+    const savedUrl = await AsyncStorage.getItem(BACKEND_URL_KEY);
+    if (savedUrl) {
+      console.log(`📱 Using saved backend URL: ${savedUrl}`);
+      // Verify the saved URL still works
+      try {
+        const response = await fetch(`${savedUrl}/health`, { 
+          method: 'GET',
+          signal: AbortSignal.timeout(3000)
+        });
+        if (response.ok) {
+          cachedBaseUrl = savedUrl;
+          return savedUrl;
+        } else {
+          console.log('⚠️ Saved URL no longer works, will try discovery');
+          await AsyncStorage.removeItem(BACKEND_URL_KEY);
+        }
+      } catch (error) {
+        console.log('⚠️ Saved URL unreachable, will try discovery');
+        await AsyncStorage.removeItem(BACKEND_URL_KEY);
+      }
+    }
+
+    // Try auto-discovery
     console.log('🔍 Attempting to discover backend server...');
     const discoveredUrl = await autoDiscoverAPI();
     
     if (discoveredUrl) {
       cachedBaseUrl = discoveredUrl;
-      console.log(`✅ Backend discovered at: ${discoveredUrl}`);
+      // Save the discovered URL for future use
+      await AsyncStorage.setItem(BACKEND_URL_KEY, discoveredUrl);
+      console.log(`✅ Backend discovered and saved: ${discoveredUrl}`);
       return discoveredUrl;
     }
   } catch (error) {
@@ -153,13 +182,15 @@ export const tellerAPI = {
 };
 
 // Reset cached URL (useful for troubleshooting)
-export const resetAPICache = () => {
+export const resetAPICache = async () => {
   cachedBaseUrl = null;
+  await AsyncStorage.removeItem(BACKEND_URL_KEY);
   console.log('🔄 API cache reset');
 };
 
 // Manual backend URL override (for troubleshooting)
-export const setManualBackendURL = (url: string) => {
+export const setManualBackendURL = async (url: string) => {
   cachedBaseUrl = url;
-  console.log(`🔧 Manual backend URL set: ${url}`);
+  await AsyncStorage.setItem(BACKEND_URL_KEY, url);
+  console.log(`🔧 Manual backend URL set and saved: ${url}`);
 };

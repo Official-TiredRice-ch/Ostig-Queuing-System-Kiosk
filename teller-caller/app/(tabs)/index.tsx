@@ -113,8 +113,16 @@ interface HeldCustomer {
 type ViewMode = 'services' | 'held' | 'forwarded' | 'waiting';
 
 export default function HomeScreen() {
-  const { teller } = useAuth(); // Get teller data from auth context
+  const { teller, isAuthenticated } = useAuth(); // Get teller data from auth context
   const [counter] = useState(1);
+
+  // Redirect to login if not authenticated
+  useEffect(() => {
+    if (!isAuthenticated) {
+      Alert.alert('Session Expired', 'Please log in again.');
+      // Navigation will be handled by _layout.tsx
+    }
+  }, [isAuthenticated]);
   const [held, setHeld] = useState(0); // Changed to state that will be updated
   const [forwarded, setForwarded] = useState(0); // Changed to state that will be updated
   const [waiting, setWaiting] = useState(0); // Changed to state that will be updated
