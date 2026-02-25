@@ -2,20 +2,20 @@
 
 import { Platform } from 'react-native';
 
-// Specific IP range for scanning (192.168.1.1 to 192.168.1.100)
+// Specific IP range for scanning (192.168.1.1 to 192.168.1.255)
 const TARGET_IP_RANGE = '192.168.1.';
 const IP_START = 1;
-const IP_END = 100;
+const IP_END = 255; // Scan full range
 
 // Common ports for the backend
-const COMMON_PORTS = [3000, 3001, 8000, 8080];
+const COMMON_PORTS = [3000, 3001, 8000, 8080, 5000];
 
 // Timeout for network requests (in milliseconds)
-const NETWORK_TIMEOUT = 1000; // Reduced for faster parallel scanning
+const NETWORK_TIMEOUT = 2000; // Increased timeout for production builds
 
 // Concurrent scanning settings
-const CONCURRENT_SCANS = 30; // Test 10 IPs at the same time
-const BATCH_DELAY = 500; // Small delay between batches to avoid overwhelming the network
+const CONCURRENT_SCANS = 20; // Reduced for better reliability
+const BATCH_DELAY = 100; // Minimal delay between batches
 
 interface ServerInfo {
   ip: string;
@@ -28,25 +28,41 @@ interface ServerInfo {
 // Test if a specific URL is reachable
 export const testConnection = async (url: string, timeout = NETWORK_TIMEOUT): Promise<boolean> => {
   try {
-    // Create timeout promise
-    const timeoutPromise = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error('Request timeout')), timeout);
-    });
+    console.log(`Testing: ${url}/health`);
+    
+    // Create abort controller for timeout
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
 
-    // Race between fetch and timeout
-    const response = await Promise.race([
-      fetch(`${url}/health`, {
+    try {
+      const response = await fetch(`${url}/health`, {
         method: 'GET',
         headers: {
           'Accept': 'application/json',
           'Content-Type': 'application/json',
         },
-      }),
-      timeoutPromise
-    ]);
+        signal: controller.signal,
+      });
 
-    return response.ok;
-  } catch (error) {
+      clearTimeout(timeoutId);
+      
+      if (response.ok) {
+        console.log(`✅ Success: ${url}`);
+        return true;
+      }
+      
+      console.log(`❌ Failed: ${url} (status: ${response.status})`);
+      return false;
+    } catch (fetchError) {
+      clearTimeout(timeoutId);
+      throw fetchError;
+    }
+  } catch (error: any) {
+    if (error.name === 'AbortError') {
+      console.log(`⏱️ Timeout: ${url}`);
+    } else {
+      console.log(`❌ Error: ${url} - ${error.message}`);
+    }
     return false;
   }
 };
@@ -105,16 +121,20 @@ const generateSmartIPList = (): string[] => {
     '192.168.1.2',   // Second device
     '192.168.1.50',  // Mid-range IP
     '192.168.1.101', // Just outside our range but common
+    '192.168.1.5',   // Common static
+    '192.168.1.20',  // Common static
+    '192.168.1.254', // High-end router IP
   ];
 
   // Generate remaining IPs in a smart order
   const remainingIPs: string[] = [];
   
-  // Add common ranges first (1-20, 90-100, then fill the middle)
+  // Add common ranges first (1-30, 90-110, then fill the middle)
   const ranges = [
-    { start: 1, end: 20 },    // Router and common static IPs
-    { start: 90, end: 100 },  // High-end static IPs
-    { start: 21, end: 89 },   // Fill the middle
+    { start: 1, end: 30 },    // Router and common static IPs
+    { start: 90, end: 110 },  // High-end static IPs
+    { start: 31, end: 89 },   // Fill the middle
+    { start: 111, end: 255 }, // Rest of the range
   ];
 
   for (const range of ranges) {
@@ -176,7 +196,7 @@ export const discoverBackendServer = async (onProgress?: (message: string) => vo
     return fullScanResult;
   }
 
-  console.log('❌ No backend server found in 192.168.1.1-100 range');
+  console.log('❌ No backend server found in 192.168.1.x range');
   if (onProgress) onProgress('No server found');
   return null;
 };

@@ -4,7 +4,7 @@ import { autoDiscoverAPI } from '../utils/networkDiscovery';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Default backend configuration (fallback)
-const DEFAULT_IP = '192.168.1.100'; // Replace with your actual IP
+const DEFAULT_IP = '192.168.1.20'; // Your actual computer IP
 const DEFAULT_PORT = 3000;
 
 // Storage key for saved backend URL

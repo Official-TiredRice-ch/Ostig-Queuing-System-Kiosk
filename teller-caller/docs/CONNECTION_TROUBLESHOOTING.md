@@ -1,232 +1,184 @@
 # Connection Troubleshooting Guide
 
-## Problem: "Network request failed" Error
+## The Problem: "Connection Failed - Unable to connect to backend server"
 
-When you see this error, it means the teller-caller app cannot connect to the backend server. Here's how to fix it:
+This happens in production builds (APK) because Android blocks HTTP connections by default for security.
 
-## Quick Fix Steps
+## Solution Applied
 
-### 1. Check if Backend Server is Running
+### 1. Enable Cleartext Traffic (CRITICAL FIX)
+Added `"usesCleartextTraffic": true` to `app.json` - this allows the app to make HTTP connections to local servers.
 
-First, make sure your backend server is running:
+### 2. Added WiFi Permission
+Added `android.permission.ACCESS_WIFI_STATE` permission for better network detection.
 
+### 3. Improved Network Discovery
+- Increased timeout from 1s to 2s for more reliable connections
+- Scanning full 192.168.1.1-255 range (not just 1-100)
+- Testing more ports: 3000, 3001, 8000, 8080, 5000
+- Better error logging to help diagnose issues
+
+## Rebuild Required!
+
+You MUST rebuild the app for these changes to take effect:
+
+```bash
+cd teller-caller
+npx eas build --profile preview --platform android
+```
+
+## Before You Rebuild - Checklist
+
+### 1. Verify Backend is Running
 ```bash
 cd backend
-npm start
-```
-
-You should see output like:
-```
-🚀 BACKEND SERVER RUNNING
-Server running on port 3000
-Local API:    http://localhost:3000
-Network API:  http://192.168.1.100:3000
-```
-
-**Note the Network API IP address** - you'll need this!
-
-### 2. Find Your Backend Server IP
-
-#### Option A: Use the Fast Auto-Discovery Tool
-1. In the teller-caller login screen, tap "Connection Issues?"
-2. Tap "Start Fast Discovery"
-3. Wait for it to scan 192.168.1.1 to 192.168.1.100 using parallel connections
-4. Should find your server in seconds instead of minutes!
-5. If found, tap "Use This Server"
-
-#### Option B: Manual Configuration
-1. In the teller-caller login screen, tap "Connection Issues?"
-2. Enter your backend server IP address (from step 1)
-3. Enter port 3000 (default)
-4. Tap "Test Connection"
-
-#### Option C: Update Configuration File
-Edit `teller-caller/config/api.ts`:
-```typescript
-const DEFAULT_IP = '192.168.1.100'; // Replace with your actual IP
-const DEFAULT_PORT = 3000;
-```
-
-### 3. Find Your IP Address
-
-#### On Windows:
-```cmd
-ipconfig
-```
-Look for "IPv4 Address" under your network adapter.
-
-#### On Mac/Linux:
-```bash
-ifconfig
-```
-Look for "inet" address under your network interface.
-
-#### From Backend Server Output:
-When you start the backend, it shows the Network API URL - use that IP!
-
-## Advanced Troubleshooting
-
-### 1. Network Issues
-
-#### Same Network Check:
-- Make sure both your computer (backend) and phone/emulator are on the same WiFi network
-- Corporate networks might block device-to-device communication
-
-#### Firewall Check:
-- Temporarily disable Windows Firewall or Mac firewall
-- Add exception for port 3000
-
-#### Router Settings:
-- Some routers have "AP Isolation" enabled - disable it
-- Check if "Guest Network" is blocking local access
-
-### 2. Common IP Addresses to Try
-
-Try these 192.168.1.x addresses in the troubleshoot screen:
-- `192.168.1.100` (most common for backend)
-- `192.168.1.1` (router IP)
-- `192.168.1.10`
-- `192.168.1.50`
-- `192.168.1.2`
-- `localhost` (if using emulator on same machine)
-
-### 3. Port Issues
-
-If IP is correct but still not working, try these ports:
-- `3000` (default)
-- `3001`
-- `8000`
-- `8080`
-
-### 4. Testing Backend Manually
-
-Open a web browser and go to:
-```
-http://YOUR_IP_ADDRESS:3000/health
+node server.js
 ```
 
 You should see:
-```json
-{"status":"OK","timestamp":"2024-..."}
+```
+🚀 BACKEND SERVER RUNNING
+Server running on port 3000
+Network API:  http://192.168.1.XXX:3000
 ```
 
-If this doesn't work, the backend isn't accessible from your network.
+**Write down the IP address shown!** (e.g., 192.168.1.100)
 
-## Using the Built-in Tools
+### 2. Verify Both Devices on Same Network
+- Your phone and computer must be on the SAME WiFi network
+- Not on mobile data
+- Not on different WiFi networks (e.g., 2.4GHz vs 5GHz)
 
-### 1. Connection Troubleshoot Screen
-- Tap "Connection Issues?" on login screen
-- Use "Auto Discovery" to scan for backend
-- Use "Manual Configuration" to set specific IP/port
-- View test results for debugging
+### 3. Test Backend from Phone Browser
+Before installing the app, test if your phone can reach the backend:
 
-### 2. Fast Auto-Discovery Features
-- **Concurrent scanning**: Tests 10 IPs simultaneously
-- **Smart IP ordering**: Tests most likely IPs first
-- **Parallel port testing**: Tests all ports for each IP at once
-- **Real-time progress**: Shows which IPs are being tested
-- **Speed**: Completes in seconds instead of minutes
+1. Open Chrome/Safari on your phone
+2. Go to: `http://192.168.1.XXX:3000/health` (use the IP from step 1)
+3. You should see: `{"status":"OK","timestamp":"..."}`
 
-### 3. Manual Configuration
-- Enter specific IP address
-- Test different ports
-- Quick-select common IPs
-- Real-time connection testing
+If this doesn't work, the problem is network configuration, not the app!
 
-## Step-by-Step Example
+## After Rebuilding
 
-Let's say your backend shows:
-```
-Network API:  http://192.168.1.105:3000
-```
+### Install and Test
+1. Install the new APK (version 1.3.0)
+2. Open the app
+3. Try to login
+4. If it still fails, tap "Connection Issues?"
 
-### Method 1: Fast Auto-Discovery
-1. Open teller-caller app
-2. Tap "Connection Issues?"
-3. Tap "Start Fast Discovery"
-4. Watch as it tests 10 IPs simultaneously
-5. Should find `192.168.1.105:3000` in seconds
-6. Tap "Use This Server"
-7. Try logging in again
+### Manual Connection Setup
+If auto-discovery still fails:
 
-### Method 2: Manual Setup
-1. Open teller-caller app
-2. Tap "Connection Issues?"
-3. Enter IP: `192.168.1.105`
-4. Enter Port: `3000`
+1. Tap "Connection Issues?" on login screen
+2. Tap "Manual Setup"
+3. Enter your backend IP: `192.168.1.XXX`
+4. Enter port: `3000`
 5. Tap "Test Connection"
-6. Should show "✅ Connection successful!"
-7. Tap "Use This Server"
-8. Try logging in again
+6. If successful, tap "Save"
+7. Go back and try logging in again
 
-### Method 3: Code Update
-1. Edit `teller-caller/config/api.ts`
-2. Change: `const DEFAULT_IP = '192.168.1.105';`
-3. Save file
-4. Restart teller-caller app
-5. Try logging in
+## Common Issues
 
-## Common Error Messages
+### Issue: "Connection Failed" even after rebuild
 
-### "Network request failed"
-- Backend server not running
-- Wrong IP address
-- Firewall blocking connection
-- Different networks
+**Cause**: Phone and computer on different networks
 
-### "Request timeout"
-- Backend server slow to respond
-- Network congestion
-- Server overloaded
+**Solution**:
+- Check WiFi settings on both devices
+- Make sure both show the same network name
+- Try forgetting and reconnecting to WiFi on phone
 
-### "Connection refused"
-- Backend server not running on that port
-- Firewall blocking the port
-- Wrong port number
+### Issue: Browser can reach backend but app cannot
 
-## Testing Checklist
+**Cause**: Old APK still installed (doesn't have cleartext traffic enabled)
 
-✅ Backend server is running  
-✅ Both devices on same network  
-✅ Correct IP address  
-✅ Correct port (3000)  
-✅ Firewall allows connection  
-✅ Can access http://IP:3000/health in browser  
-✅ Auto-discovery finds server  
-✅ Manual test succeeds  
+**Solution**:
+1. Uninstall the old app completely
+2. Install the new APK (version 1.3.0)
+3. Try again
 
-## Still Having Issues?
+### Issue: "No server found" after scanning
 
-### 1. Check Backend Logs
-Look at the backend console for error messages when you try to login.
+**Cause**: Backend might be on different IP range (not 192.168.1.x)
 
-### 2. Use Network Tools
+**Solution**:
+1. Check your backend IP from `node server.js` output
+2. If it's 192.168.0.x or 10.0.0.x, you need to update the app
+3. Edit `teller-caller/utils/networkDiscovery.ts` line 5:
+   ```typescript
+   const TARGET_IP_RANGE = '192.168.0.'; // or whatever your range is
+   ```
+4. Rebuild the app
+
+### Issue: Firewall blocking connections
+
+**Cause**: Windows Firewall or antivirus blocking Node.js
+
+**Solution**:
+1. Open Windows Defender Firewall
+2. Click "Allow an app through firewall"
+3. Find Node.js and check both Private and Public
+4. Restart backend server
+
+## Network Configuration Check
+
+Run this on your computer to see your IP:
+
+**Windows:**
 ```bash
-# Test if port is open
-telnet YOUR_IP 3000
-
-# Or use curl
-curl http://YOUR_IP:3000/health
+ipconfig
 ```
+Look for "IPv4 Address" under your WiFi adapter
 
-### 3. Try Different Network
-- Use mobile hotspot
-- Try different WiFi network
-- Use USB tethering
+**Mac/Linux:**
+```bash
+ifconfig
+```
+Look for "inet" under your WiFi interface
 
-### 4. Restart Everything
-1. Stop backend server (Ctrl+C)
-2. Close teller-caller app
-3. Start backend server again
-4. Open teller-caller app
-5. Try connection troubleshoot
+The IP should match what the backend server shows!
 
-## Success Indicators
+## Still Not Working?
 
-When everything works, you should see:
-- ✅ Auto-discovery finds backend
-- ✅ Manual test shows "Connection successful"
-- ✅ Login screen works without errors
-- ✅ Teller name appears in header after login
+### Debug Mode
+1. Connect phone to computer via USB
+2. Enable USB debugging on phone
+3. Run: `adb logcat | grep -i "network\|connection\|discovery"`
+4. Try logging in
+5. Share the logs for more help
 
-The connection troubleshooting tools will help you identify and fix network issues quickly!
+### Alternative: Use Expo Go for Testing
+If you just need to test functionality:
+```bash
+cd teller-caller
+npx expo start
+```
+Then scan QR code with Expo Go app. This bypasses the cleartext traffic issue.
+
+## What Changed in Version 1.3.0
+
+- ✅ Added `usesCleartextTraffic: true` (CRITICAL)
+- ✅ Added WiFi state permission
+- ✅ Increased network timeout to 2 seconds
+- ✅ Scanning full 192.168.1.1-255 range
+- ✅ Testing 5 common ports instead of 4
+- ✅ Better error logging
+- ✅ Improved connection persistence
+
+## Quick Reference
+
+| What | Value |
+|------|-------|
+| Default Backend IP | 192.168.1.100 |
+| Default Port | 3000 |
+| Health Check URL | http://IP:PORT/health |
+| Discovery URL | http://IP:PORT/api/discovery |
+| App Version | 1.3.0 |
+| Cleartext Traffic | Enabled |
+
+## Need More Help?
+
+Check these files:
+- `teller-caller/config/api.ts` - API configuration
+- `teller-caller/utils/networkDiscovery.ts` - Network scanning logic
+- `backend/server.js` - Backend server configuration

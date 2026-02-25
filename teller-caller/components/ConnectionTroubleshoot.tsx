@@ -24,7 +24,7 @@ interface ConnectionTroubleshootProps {
 
 export default function ConnectionTroubleshoot({ onConnectionFixed, onCancel }: ConnectionTroubleshootProps) {
   const [isScanning, setIsScanning] = useState(false);
-  const [manualIP, setManualIP] = useState('192.168.1.100');
+  const [manualIP, setManualIP] = useState('192.168.1.20');
   const [manualPort, setManualPort] = useState('3000');
   const [testResults, setTestResults] = useState<string[]>([]);
   const [isTestingManual, setIsTestingManual] = useState(false);
@@ -138,12 +138,12 @@ export default function ConnectionTroubleshoot({ onConnectionFixed, onCancel }: 
   };
 
   const commonIPs = [
+    '192.168.1.20',  // Your actual computer IP
     '192.168.1.100',
     '192.168.1.1',
     '192.168.1.10',
     '192.168.1.50',
     '192.168.1.2',
-    'localhost',
   ];
 
   return (
@@ -160,7 +160,7 @@ export default function ConnectionTroubleshoot({ onConnectionFixed, onCancel }: 
         <View style={styles.section}>
           <Text style={styles.sectionTitle}>🚀 Fast Concurrent Discovery</Text>
           <Text style={styles.sectionDescription}>
-            Scan 192.168.1.1 to 192.168.1.100 using parallel connections for maximum speed
+            Scan 192.168.1.1 to 192.168.1.255 using parallel connections for maximum speed
           </Text>
           
           {scanProgress && (
@@ -264,8 +264,9 @@ export default function ConnectionTroubleshoot({ onConnectionFixed, onCancel }: 
           <Text style={styles.sectionTitle}>💡 Troubleshooting Tips</Text>
           <View style={styles.tipsList}>
             <Text style={styles.tip}>• Make sure the backend server is running</Text>
-            <Text style={styles.tip}>• Fast discovery uses 10 concurrent connections</Text>
-            <Text style={styles.tip}>• Scans 192.168.1.1 to 192.168.1.100 in parallel</Text>
+            <Text style={styles.tip}>• Fast discovery uses 20 concurrent connections</Text>
+            <Text style={styles.tip}>• Scans 192.168.1.1 to 192.168.1.255 in parallel</Text>
+            <Text style={styles.tip}>• Your computer IP is likely 192.168.1.20</Text>
             <Text style={styles.tip}>• Try disabling firewall temporarily</Text>
             <Text style={styles.tip}>• Default backend port is usually 3000</Text>
           </View>
