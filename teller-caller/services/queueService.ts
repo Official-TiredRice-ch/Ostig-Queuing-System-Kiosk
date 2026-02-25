@@ -158,16 +158,35 @@ class QueueService {
       const url = `${endpoints.QUEUE}/next`;
       console.log('🔍 Fetching next customer from:', url);
       
-      const data = await apiRequest(url);
-      return data;
-    } catch (error: any) {
-      console.error('❌ Error getting next customer:', error);
+      // Use fetch directly to handle 404 gracefully
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
       
-      // Check if it's a 404 (no customers waiting)
-      if (error.message?.includes('404') || error.message?.includes('No customers waiting')) {
+      // If 404, it means no customers waiting - this is expected, not an error
+      if (response.status === 404) {
+        console.log('ℹ️ No customers waiting in queue (404 - expected)');
         return null;
       }
       
+      // For other non-OK responses, throw error
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ error: 'Unknown error' }));
+        throw new Error(errorData.error || `HTTP error! status: ${response.status}`);
+      }
+      
+      // Parse and return the customer data
+      const data = await response.json();
+      console.log('✅ Found next customer:', data);
+      return data;
+      
+    } catch (error: any) {
+      console.error('❌ Error getting next customer:', error);
+      
+      // If it's a network error or other issue, throw it
       throw error;
     }
   }
@@ -177,14 +196,16 @@ class QueueService {
     try {
       const nextCustomer = await this.getNextCustomer();
       
-      if (nextCustomer) {
-        await this.updateQueueStatus(nextCustomer.id, 'serving');
-        return { ...nextCustomer, status: 'serving' };
+      if (!nextCustomer) {
+        console.log('ℹ️ No customer available for auto call');
+        return null;
       }
       
-      return null;
+      console.log('✅ Found next customer:', nextCustomer);
+      await this.updateQueueStatus(nextCustomer.id, 'serving');
+      return { ...nextCustomer, status: 'serving' };
     } catch (error) {
-      console.error('Error auto calling next customer:', error);
+      console.error('❌ Error auto calling next customer:', error);
       throw error;
     }
   }

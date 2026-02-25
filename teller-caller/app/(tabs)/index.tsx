@@ -536,9 +536,10 @@ export default function HomeScreen() {
         'Auto Call', 
         `Calling ${nextCustomer.priority === 'priority' ? 'PRIORITY' : 'REGULAR'} customer\n${nextCustomer.service_number || nextCustomer.customer_name}\nService: ${nextCustomer.service_type}`
       );
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error auto calling customer:', error);
-      Alert.alert('Error', 'Failed to auto call customer. Please try again.');
+      const errorMessage = error.message || 'Failed to auto call customer. Please try again.';
+      Alert.alert('Error', errorMessage);
     }
   };
 

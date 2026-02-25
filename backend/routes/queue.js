@@ -36,6 +36,28 @@ router.get('/next', (req, res) => {
   });
 });
 
+// Get waiting queue items only
+router.get('/waiting', (req, res) => {
+  const db = req.app.locals.db;
+  
+  db.all(`
+    SELECT * FROM queue 
+    WHERE status = 'waiting'
+    ORDER BY 
+      CASE priority 
+        WHEN 'priority' THEN 1 
+        WHEN 'regular' THEN 2 
+      END,
+      created_at ASC
+  `, (err, rows) => {
+    if (err) {
+      res.status(500).json({ error: err.message });
+      return;
+    }
+    res.json(rows);
+  });
+});
+
 // Get all queue items
 router.get('/', (req, res) => {
   const db = req.app.locals.db;
