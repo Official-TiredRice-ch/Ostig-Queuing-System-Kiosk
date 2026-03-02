@@ -119,7 +119,7 @@ export default function HomeScreen() {
   // Redirect to login if not authenticated
   useEffect(() => {
     if (!isAuthenticated) {
-      Alert.alert('Session Expired', 'Please log in again.');
+      // Alert.alert('Session Expired', 'Please log in again.');
       // Navigation will be handled by _layout.tsx
     }
   }, [isAuthenticated]);
