@@ -1,4 +1,4 @@
-import { API_CONFIG, API_ENDPOINTS } from '../config/api';
+import { API_CONFIG, API_ENDPOINTS, getBaseURL } from '../config/api';
 
 export interface QueueTicket {
   id: number;
@@ -18,15 +18,10 @@ export interface QueueTicket {
 }
 
 class QueueService {
-  private baseUrl: string;
-
-  constructor() {
-    this.baseUrl = API_CONFIG.BASE_URL;
-  }
-
   async getCurrentServing(): Promise<QueueTicket | null> {
     try {
-      const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.SERVING}/current`);
+      const baseUrl = await getBaseURL();
+      const response = await fetch(`${baseUrl}${API_ENDPOINTS.SERVING}/current`);
       if (!response.ok) {
         throw new Error('Failed to fetch serving ticket');
       }
@@ -53,7 +48,8 @@ class QueueService {
 
   async getWaitingQueue(): Promise<QueueTicket[]> {
     try {
-      const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.WAITING}`);
+      const baseUrl = await getBaseURL();
+      const response = await fetch(`${baseUrl}${API_ENDPOINTS.WAITING}`);
       if (!response.ok) {
         throw new Error('Failed to fetch waiting queue');
       }
@@ -67,7 +63,8 @@ class QueueService {
 
   async getAllQueue(): Promise<QueueTicket[]> {
     try {
-      const response = await fetch(`${this.baseUrl}${API_ENDPOINTS.QUEUE}`);
+      const baseUrl = await getBaseURL();
+      const response = await fetch(`${baseUrl}${API_ENDPOINTS.QUEUE}`);
       if (!response.ok) {
         throw new Error('Failed to fetch queue');
       }

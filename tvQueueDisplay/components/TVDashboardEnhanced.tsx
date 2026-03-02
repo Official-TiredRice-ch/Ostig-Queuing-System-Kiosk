@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,8 @@ import {
   FlatList,
   Animated,
 } from 'react-native';
-import { API_CONFIG } from '../config/api';
+import * as Speech from 'expo-speech';
+import { API_CONFIG, initializeAPI } from '../config/api';
 import queueService, { QueueTicket } from '../services/queueService';
 
 const { width, height } = Dimensions.get('window');
@@ -18,6 +19,74 @@ export default function TVDashboardEnhanced() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isConnected, setIsConnected] = useState(false);
   const pulseAnim = new Animated.Value(1);
+  const lastAnnouncedTicket = useRef<string | null>(null);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+
+  // Text-to-speech announcement function
+  const announceTicket = useCallback(async (ticket: QueueTicket) => {
+    try {
+      // Stop any ongoing speech
+      await Speech.stop();
+      
+      // Extract teller number from service_by (e.g., "Teller 1" -> "1")
+      const tellerMatch = ticket.service_by?.match(/\d+/);
+      const tellerNumber = tellerMatch ? tellerMatch[0] : ticket.service_by || 'the counter';
+      
+      // Create announcement message
+      const message = `Now serving ticket number ${ticket.service_ticket}. Please go to Teller ${tellerNumber}.`;
+      
+      console.log('📢 Announcing:', message);
+      setIsSpeaking(true);
+      
+      // Speak the announcement
+      await Speech.speak(message, {
+        language: 'en-US',
+        pitch: 1.0,
+        rate: 0.85, // Slightly slower for clarity
+        volume: 1.0,
+        onDone: () => {
+          console.log('✅ Announcement completed');
+          setIsSpeaking(false);
+        },
+        onError: (error) => {
+          console.error('❌ Speech error:', error);
+          setIsSpeaking(false);
+        },
+      });
+    } catch (error) {
+      console.error('Error announcing ticket:', error);
+      setIsSpeaking(false);
+    }
+  }, []);
+
+  // Monitor for new serving tickets and announce them
+  useEffect(() => {
+    if (currentServing && currentServing.service_ticket) {
+      const ticketId = currentServing.service_ticket;
+      
+      // Only announce if this is a new ticket (different from last announced)
+      if (ticketId !== lastAnnouncedTicket.current) {
+        console.log('🎫 New ticket detected:', ticketId);
+        lastAnnouncedTicket.current = ticketId;
+        announceTicket(currentServing);
+      }
+    }
+  }, [currentServing, announceTicket]);
+
+  // Initialize API on mount
+  useEffect(() => {
+    const initAPI = async () => {
+      try {
+        console.log('🚀 TV: Initializing API...');
+        await initializeAPI();
+        console.log('✅ TV: API initialized successfully');
+      } catch (error) {
+        console.error('❌ TV: API initialization failed:', error);
+      }
+    };
+    
+    initAPI();
+  }, []);
 
   // Pulse animation for now serving
   useEffect(() => {
@@ -107,9 +176,16 @@ export default function TVDashboardEnhanced() {
         <View style={styles.servingSection}>
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>NOW SERVING</Text>
-            <View style={styles.liveBadge}>
-              <View style={styles.liveIndicator} />
-              <Text style={styles.liveText}>LIVE</Text>
+            <View style={styles.badgeContainer}>
+              {isSpeaking && (
+                <View style={styles.speakingBadge}>
+                  <Text style={styles.speakingText}>🔊 ANNOUNCING</Text>
+                </View>
+              )}
+              <View style={styles.liveBadge}>
+                <View style={styles.liveIndicator} />
+                <Text style={styles.liveText}>LIVE</Text>
+              </View>
             </View>
           </View>
           
@@ -263,6 +339,24 @@ const styles = StyleSheet.create({
     fontWeight: 'bold',
     color: '#0f2027',
     letterSpacing: 2,
+  },
+  badgeContainer: {
+    flexDirection: 'row',
+    gap: 15,
+    alignItems: 'center',
+  },
+  speakingBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ff6f00',
+    paddingHorizontal: 20,
+    paddingVertical: 10,
+    borderRadius: 20,
+  },
+  speakingText: {
+    color: '#ffffff',
+    fontSize: 20,
+    fontWeight: 'bold',
   },
   liveBadge: {
     flexDirection: 'row',
