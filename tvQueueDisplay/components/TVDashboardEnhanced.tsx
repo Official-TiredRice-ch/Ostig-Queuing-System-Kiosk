@@ -292,8 +292,9 @@ const styles = StyleSheet.create({
     textShadowRadius: 3,
   },
   headerDate: {
-    fontSize: moderateScale(14),
+    fontSize: moderateScale(34),
     color: '#b3e5fc',
+    fontWeight: 'bold',
     marginTop: 3,
   },
   timeContainer: {
@@ -302,7 +303,7 @@ const styles = StyleSheet.create({
     gap: scale(10),
   },
   headerTime: {
-    fontSize: moderateScale(28),
+    fontSize: moderateScale(38),
     color: '#ffffff',
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -533,7 +534,7 @@ const styles = StyleSheet.create({
     borderTopColor: '#4fc3f7',
   },
   footerText: {
-    fontSize: moderateScale(20),
+    fontSize: moderateScale(50),
     color: '#ffffff',
     fontWeight: '600',
     textShadowColor: 'rgba(0, 0, 0, 0.5)',
