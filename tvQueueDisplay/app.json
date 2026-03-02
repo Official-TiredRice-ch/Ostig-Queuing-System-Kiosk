@@ -23,16 +23,20 @@
       "isTV": true,
       "isBanner": true,
       "banner": "./assets/images/tv-banner.png",
-      
-      "permissions":[
-       "android.permission.ACCESS_FINE_LOCATION",
+      "permissions": [
+        "android.permission.ACCESS_FINE_LOCATION",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.INTERNET",
+        "android.permission.ACCESS_NETWORK_STATE",
+        "android.permission.ACCESS_WIFI_STATE",
+        "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",
         "android.permission.ACCESS_WIFI_STATE"
       ],
-
-    "usesCleartextTraffic": true
+      "usesCleartextTraffic": true,
+      "package": "com.tiredrice123.tvQueueDisplay"
     },
     "web": {
       "output": "static",
@@ -55,8 +59,8 @@
       [
         "expo-build-properties",
         {
-          "android":{
-            "usesCleartextTraffic":true,
+          "android": {
+            "usesCleartextTraffic": true,
             "networkInspector": true
           }
         }
@@ -72,6 +76,12 @@
         "projectId": "d3df0453-02ae-4cb4-ae4b-0b06e00b7cdc"
       }
     },
-    "owner": "tiredrice123"
+    "owner": "tiredrice123",
+    "runtimeVersion": {
+      "policy": "appVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/d3df0453-02ae-4cb4-ae4b-0b06e00b7cdc"
+    }
   }
 }
