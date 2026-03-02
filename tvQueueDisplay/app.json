@@ -2,8 +2,8 @@
   "expo": {
     "name": "tvQueueDisplay",
     "slug": "tvQueueDisplay",
-    "version": "1.2.0",
-    "orientation": "portrait",
+    "version": "1.3.0",
+    "orientation": "landscape",
     "icon": "./assets/images/icon.png",
     "scheme": "tvqueuedisplay",
     "userInterfaceStyle": "automatic",
@@ -24,6 +24,7 @@
       "isBanner": true,
       "banner": "./assets/images/tv-banner.png",
       "package": "com.tiredrice123.tvQueueDisplay",
+      "screenOrientation": "landscape",
       "permissions": [
         "android.permission.INTERNET",
         "android.permission.ACCESS_NETWORK_STATE",

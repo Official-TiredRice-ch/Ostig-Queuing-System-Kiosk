@@ -6,14 +6,14 @@ const IP_START = 1;
 const IP_END = 255;
 
 // Common ports for the backend
-const COMMON_PORTS = [3000, 3001, 8000, 8080, 5000];
+const COMMON_PORTS = [3000, 3001, 8000];
 
 // Timeout for network requests (in milliseconds)
-const NETWORK_TIMEOUT = 2000;
+const NETWORK_TIMEOUT = 3000; // Increased for TV
 
 // Concurrent scanning settings
-const CONCURRENT_SCANS = 20;
-const BATCH_DELAY = 100;
+const CONCURRENT_SCANS = 5; // Reduced for TV (less powerful than phones)
+const BATCH_DELAY = 300; // Longer delay between batches
 
 interface ServerInfo {
   ip: string;
@@ -99,7 +99,8 @@ const testIPsConcurrently = async (ips: string[], ports: number[]): Promise<Serv
 // Generate smart IP list (most likely IPs first)
 const generateSmartIPList = (): string[] => {
   const priorityIPs = [
-    '192.168.1.20',  // Your actual computer IP
+    '192.168.1.30',  // Your current backend IP
+    '192.168.1.20',  // Previous backend IP
     '192.168.1.100',
     '192.168.1.1',
     '192.168.1.10',
@@ -137,6 +138,7 @@ export const discoverBackendServer = async (): Promise<ServerInfo | null> => {
 
   // First, try priority IPs
   const priorityIPs = [
+    '192.168.1.30',  // Your current backend IP
     '192.168.1.20',
     '192.168.1.100',
     '192.168.1.1',
