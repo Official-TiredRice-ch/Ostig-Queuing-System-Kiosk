@@ -7,9 +7,9 @@ import {
   FlatList,
   Animated,
 } from 'react-native';
-import * as Speech from 'expo-speech';
 import { API_CONFIG, initializeAPI } from '../config/api';
 import queueService, { QueueTicket } from '../services/queueService';
+import audioAnnouncementService from '../services/audioAnnouncementService';
 
 const { width, height } = Dimensions.get('window');
 
@@ -27,45 +27,56 @@ export default function TVDashboardEnhanced() {
   const lastAnnouncedKey = useRef<string | null>(null); // Changed to track ticket+timestamp
   const [isSpeaking, setIsSpeaking] = useState(false);
 
-  // Text-to-speech announcement function
+  // Audio announcement function using web TTS
   const announceTicket = useCallback(async (ticket: QueueTicket) => {
-    try {
-      // Stop any ongoing speech
-      Speech.stop();
-      
-      // Extract teller number from service_by (e.g., "Teller 1" -> "1")
-      const tellerMatch = ticket.service_by?.match(/\d+/);
-      const tellerNumber = tellerMatch ? tellerMatch[0] : ticket.service_by || 'the counter';
-      
-      // Create announcement message
-      const message = `Now serving ticket number ${ticket.service_ticket}. Please go to Teller ${tellerNumber}.`;
-      
-      console.log('📢 Announcing:', message);
-      setIsSpeaking(true);
-      
-      // Speak the announcement
-      Speech.speak(message, {
-        language: 'en-US',
-        pitch: 1.0,
-        rate: 0.85, // Slightly slower for clarity
-        volume: 1.0,
-        onDone: () => {
-          console.log('✅ Announcement completed');
+      try {
+        console.log('Starting audio announcement for:', ticket.service_ticket);
+
+        // Validate ticket data
+        if (!ticket.service_ticket) {
+          console.error('No ticket number provided');
+          return;
+        }
+
+        // Extract teller number from service_by (e.g., "Teller 1" -> "1")
+        const tellerMatch = ticket.service_by?.match(/\d+/);
+        const tellerNumber = tellerMatch ? tellerMatch[0] : ticket.service_by || 'the counter';
+
+        console.log('Announcing:', ticket.service_ticket, 'to Teller', tellerNumber);
+        setIsSpeaking(true);
+
+        // Use audio announcement service
+        const success = await audioAnnouncementService.announceTicket(
+          ticket.service_ticket,
+          tellerNumber
+        );
+
+        if (success) {
+          console.log('Audio announcement started');
+          // Set speaking to false after 10 seconds (estimated announcement duration)
+          setTimeout(() => {
+            setIsSpeaking(false);
+            console.log('Audio announcement completed');
+          }, 10000);
+        } else {
+          console.log('Audio announcement failed to start');
           setIsSpeaking(false);
-        },
-        onError: (error) => {
-          console.error('❌ Speech error:', error);
-          setIsSpeaking(false);
-        },
-      });
-    } catch (error) {
-      console.error('Error announcing ticket:', error);
-      setIsSpeaking(false);
-    }
-  }, []);
+        }
+      } catch (error) {
+        console.error('Error announcing ticket:', error);
+        setIsSpeaking(false);
+      }
+    }, [])
 
   // Monitor for new serving tickets and announce them
   useEffect(() => {
+    console.log('🔍 Checking serving data:', {
+      hasServing: !!currentServing,
+      ticket: currentServing?.service_ticket,
+      is_calling: currentServing?.is_calling,
+      servingId: currentServing?.id
+    });
+    
     if (currentServing && currentServing.service_ticket && currentServing.is_calling === 'call') {
       const ticketId = currentServing.service_ticket;
       const servingId = currentServing.id;
@@ -74,19 +85,50 @@ export default function TVDashboardEnhanced() {
       // This allows re-announcing the same ticket if is_calling is set back to 'call'
       const announcementKey = `${ticketId}-${servingId}-${currentServing.is_calling}`;
       
+      console.log('🎯 Announcement check:', {
+        announcementKey,
+        lastKey: lastAnnouncedKey.current,
+        willAnnounce: announcementKey !== lastAnnouncedKey.current
+      });
+      
       // Only announce if this is a new announcement (different key from last announced)
       if (announcementKey !== lastAnnouncedKey.current) {
         console.log('🎫 New announcement detected:', ticketId, 'is_calling:', currentServing.is_calling);
         lastAnnouncedKey.current = announcementKey;
+        
+        // Announce immediately
         announceTicket(currentServing);
         
-        // Mark as announced in the database after a short delay
+        // Mark as announced after speech completes (5 seconds delay to ensure speech finishes)
         setTimeout(() => {
+          console.log('✅ Marking as announced after delay:', currentServing.id);
           queueService.markAsAnnounced(currentServing.id);
-        }, 1000); // Wait 1 second before marking as announced
+        }, 5000); // Wait 5 seconds to ensure speech completes
       }
+    } else {
+      console.log('⏭️ Skipping announcement:', {
+        reason: !currentServing ? 'No serving data' :
+                !currentServing.service_ticket ? 'No ticket number' :
+                currentServing.is_calling !== 'call' ? `is_calling is ${currentServing.is_calling}` :
+                'Unknown'
+      });
     }
   }, [currentServing, announceTicket]);
+
+  // Initialize audio on mount
+  useEffect(() => {
+    const initAudio = async () => {
+      try {
+        console.log('🚀 TV: Initializing audio...');
+        await audioAnnouncementService.initialize();
+        console.log('✅ TV: Audio initialized successfully');
+      } catch (error) {
+        console.error('❌ TV: Audio initialization failed:', error);
+      }
+    };
+    
+    initAudio();
+  }, []);
 
   // Initialize API on mount
   useEffect(() => {

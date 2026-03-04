@@ -82,21 +82,34 @@ class QueueService {
   async markAsAnnounced(servingId: number): Promise<void> {
     try {
       const baseUrl = await getBaseURL();
-      const response = await fetch(`${baseUrl}${API_ENDPOINTS.SERVING}/${servingId}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          is_calling: 'called',
-        }),
-      });
       
-      if (!response.ok) {
-        throw new Error('Failed to mark ticket as announced');
+      // First check current status to avoid unnecessary updates
+      const currentResponse = await fetch(`${baseUrl}${API_ENDPOINTS.SERVING}/current`);
+      if (currentResponse.ok) {
+        const data = await currentResponse.json();
+        const serving = data.find((s: any) => s.id === servingId);
+        
+        // Only update if currently 'call', not if already 'called'
+        if (serving && serving.is_calling === 'call') {
+          const response = await fetch(`${baseUrl}${API_ENDPOINTS.SERVING}/${servingId}`, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+              is_calling: 'called',
+            }),
+          });
+          
+          if (!response.ok) {
+            throw new Error('Failed to mark ticket as announced');
+          }
+          
+          console.log('✅ Ticket marked as announced:', servingId);
+        } else {
+          console.log('⏭️ Skipping mark as announced (already called or not found):', servingId);
+        }
       }
-      
-      console.log('✅ Ticket marked as announced:', servingId);
     } catch (error) {
       console.error('Error marking ticket as announced:', error);
     }

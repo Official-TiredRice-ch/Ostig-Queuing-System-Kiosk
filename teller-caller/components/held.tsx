@@ -73,9 +73,10 @@ const spacing = (base: number) => {
 interface HeldProps {
   onCustomerResumed?: (customer: { name: string; number: string; service: string; servingId: number }) => void;
   onCustomerForwarded?: (customer: HeldServiceRecord) => void;
+  isServing?: boolean; // Add isServing prop
 }
 
-export default function HeldComponent({ onCustomerResumed, onCustomerForwarded }: HeldProps) {
+export default function HeldComponent({ onCustomerResumed, onCustomerForwarded, isServing = false }: HeldProps) {
   const { teller } = useAuth();
   const [heldCustomers, setHeldCustomers] = useState<HeldServiceRecord[]>([]);
   const [loading, setLoading] = useState(true);
@@ -114,12 +115,19 @@ export default function HeldComponent({ onCustomerResumed, onCustomerForwarded }
   };
 
   const handleResumeCustomer = async (customer: HeldServiceRecord) => {
+    // Check if already serving
+    if (isServing) {
+      Alert.alert('Already Serving', 'Please complete, cancel, hold, or forward the current service before resuming another customer.');
+      return;
+    }
+    
     try {
       // Delete the held record
       await heldService.deleteHeld(customer.id);
       
-      // Update serving status back to 'serving'
+      // Update serving status back to 'serving' and set is_calling to 'call' for announcement
       await servingService.updateServingStatus(customer.serving_id, 'serving');
+      await servingService.updateIsCalling(customer.serving_id, 'call');
       
       // Notify parent component to resume serving
       if (onCustomerResumed) {
@@ -134,7 +142,7 @@ export default function HeldComponent({ onCustomerResumed, onCustomerForwarded }
       // Refresh the list
       fetchHeldServices();
       
-      Alert.alert('Service Resumed', `Resuming service for ${customer.service_ticket}`);
+      Alert.alert('Service Resumed', `Resuming service for ${customer.service_ticket}\n🔊 TV will announce this ticket`);
     } catch (error) {
       console.error('Error resuming service:', error);
       Alert.alert('Error', 'Failed to resume service. Please try again.');

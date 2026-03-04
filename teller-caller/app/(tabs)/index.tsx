@@ -569,6 +569,7 @@ export default function HomeScreen() {
       case 'held':
         return (
           <HeldComponent 
+            isServing={isServing}
             onCustomerResumed={async (customer) => {
               // Check if already serving
               if (isServing) {
