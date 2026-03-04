@@ -24,14 +24,14 @@ export default function TVDashboardEnhanced() {
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isConnected, setIsConnected] = useState(false);
   const pulseAnim = new Animated.Value(1);
-  const lastAnnouncedTicket = useRef<string | null>(null);
+  const lastAnnouncedKey = useRef<string | null>(null); // Changed to track ticket+timestamp
   const [isSpeaking, setIsSpeaking] = useState(false);
 
   // Text-to-speech announcement function
   const announceTicket = useCallback(async (ticket: QueueTicket) => {
     try {
       // Stop any ongoing speech
-      await Speech.stop();
+      Speech.stop();
       
       // Extract teller number from service_by (e.g., "Teller 1" -> "1")
       const tellerMatch = ticket.service_by?.match(/\d+/);
@@ -44,7 +44,7 @@ export default function TVDashboardEnhanced() {
       setIsSpeaking(true);
       
       // Speak the announcement
-      await Speech.speak(message, {
+      Speech.speak(message, {
         language: 'en-US',
         pitch: 1.0,
         rate: 0.85, // Slightly slower for clarity
@@ -68,15 +68,22 @@ export default function TVDashboardEnhanced() {
   useEffect(() => {
     if (currentServing && currentServing.service_ticket && currentServing.is_calling === 'call') {
       const ticketId = currentServing.service_ticket;
+      const servingId = currentServing.id;
       
-      // Only announce if this is a new ticket (different from last announced)
-      if (ticketId !== lastAnnouncedTicket.current) {
-        console.log('🎫 New ticket detected for announcement:', ticketId);
-        lastAnnouncedTicket.current = ticketId;
+      // Create a unique key combining ticket ID and serving record ID
+      // This allows re-announcing the same ticket if is_calling is set back to 'call'
+      const announcementKey = `${ticketId}-${servingId}-${currentServing.is_calling}`;
+      
+      // Only announce if this is a new announcement (different key from last announced)
+      if (announcementKey !== lastAnnouncedKey.current) {
+        console.log('🎫 New announcement detected:', ticketId, 'is_calling:', currentServing.is_calling);
+        lastAnnouncedKey.current = announcementKey;
         announceTicket(currentServing);
         
-        // Mark as announced in the database
-        queueService.markAsAnnounced(currentServing.id);
+        // Mark as announced in the database after a short delay
+        setTimeout(() => {
+          queueService.markAsAnnounced(currentServing.id);
+        }, 1000); // Wait 1 second before marking as announced
       }
     }
   }, [currentServing, announceTicket]);
