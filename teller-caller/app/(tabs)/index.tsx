@@ -279,32 +279,23 @@ export default function HomeScreen() {
     }
 
     try {
-      if (!isStarted) {
-        // First call - set is_calling to 'call' to trigger TV announcement
-        await servingService.updateIsCalling(servingId, 'call');
-        
-        // Increment call count
-        const newCallCount = callCount + 1;
-        setCallCount(newCallCount);
-        
-        // Update serving record with new call count
-        await servingService.updateCallRecord(servingId, newCallCount);
-        
-        setIsStarted(true);
-        Alert.alert('Calling', `Calling customer ${currentCustomer?.number || ''}\nCall count: ${newCallCount}\n🔊 TV will announce this ticket`);
-      } else {
-        // ReCall - set is_calling to 'called' to stop TV announcements
-        await servingService.updateIsCalling(servingId, 'called');
-        
-        // Increment call count
-        const newCallCount = callCount + 1;
-        setCallCount(newCallCount);
-        
-        // Update serving record with new call count
-        await servingService.updateCallRecord(servingId, newCallCount);
-        
-        Alert.alert('ReCalling', `ReCalling customer ${currentCustomer?.number || ''}\nCall count: ${newCallCount}\n🔇 TV announcement stopped`);
-      }
+      // Always set is_calling to 'call' to trigger TV announcement
+      await servingService.updateIsCalling(servingId, 'call');
+      
+      // Increment call count
+      const newCallCount = callCount + 1;
+      setCallCount(newCallCount);
+      
+      // Update serving record with new call count
+      await servingService.updateCallRecord(servingId, newCallCount);
+      
+      // Toggle button state
+      setIsStarted(!isStarted);
+      
+      Alert.alert(
+        isStarted ? 'ReCalling' : 'Calling', 
+        `${isStarted ? 'ReCalling' : 'Calling'} customer ${currentCustomer?.number || ''}\nCall count: ${newCallCount}\n🔊 TV will announce this ticket`
+      );
     } catch (error) {
       console.error('Error updating call record:', error);
       Alert.alert('Error', 'Failed to record call. Please try again.');
