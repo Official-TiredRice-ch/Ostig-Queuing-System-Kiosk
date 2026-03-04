@@ -66,14 +66,17 @@ export default function TVDashboardEnhanced() {
 
   // Monitor for new serving tickets and announce them
   useEffect(() => {
-    if (currentServing && currentServing.service_ticket) {
+    if (currentServing && currentServing.service_ticket && currentServing.is_calling === 'call') {
       const ticketId = currentServing.service_ticket;
       
       // Only announce if this is a new ticket (different from last announced)
       if (ticketId !== lastAnnouncedTicket.current) {
-        console.log('🎫 New ticket detected:', ticketId);
+        console.log('🎫 New ticket detected for announcement:', ticketId);
         lastAnnouncedTicket.current = ticketId;
         announceTicket(currentServing);
+        
+        // Mark as announced in the database
+        queueService.markAsAnnounced(currentServing.id);
       }
     }
   }, [currentServing, announceTicket]);

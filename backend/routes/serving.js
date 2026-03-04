@@ -78,8 +78,8 @@ router.post('/', async (req, res) => {
     const philippineTimeString = philippineTime.toISOString().replace('T', ' ').substring(0, 19);
     
     const result = await dbRun(db,
-      `INSERT INTO serving (service_id, service_by, service_type, service_ticket, status, created_at) 
-       VALUES (?, ?, ?, ?, 'serving', ?)`,
+      `INSERT INTO serving (service_id, service_by, service_type, service_ticket, status, is_calling, created_at) 
+       VALUES (?, ?, ?, ?, 'serving', 'call', ?)`,
       [service_id || null, service_by, service_type, service_ticket, philippineTimeString]
     );
     
@@ -90,6 +90,7 @@ router.post('/', async (req, res) => {
       service_type,
       service_ticket,
       status: 'serving',
+      is_calling: 'call',
       created_at: philippineTimeString
     });
   } catch (err) {
@@ -101,9 +102,9 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const db = req.app.locals.db;
   const { id } = req.params;
-  const { status, duration, call_rec } = req.body;
+  const { status, duration, call_rec, is_calling } = req.body;
   
-//   console.log('📝 PUT /serving/:id - Received:', { id, status, duration, call_rec });
+//   console.log('📝 PUT /serving/:id - Received:', { id, status, duration, call_rec, is_calling });
   
   try {
     // Get the serving record to calculate duration
@@ -148,6 +149,13 @@ router.put('/:id', async (req, res) => {
     //   console.log('  ⚠️ call_rec is undefined, not updating');
     }
     
+    // Handle is_calling update
+    if (is_calling !== undefined) {
+      updateFields.push('is_calling = ?');
+      updateValues.push(is_calling);
+      console.log('  ✅ Updating is_calling to:', is_calling);
+    }
+    
     // If nothing to update, return error
     if (updateFields.length === 0) {
       return res.status(400).json({ error: 'No fields to update' });
@@ -175,7 +183,7 @@ router.put('/:id', async (req, res) => {
     res.json({ 
       message: 'Serving record updated', 
       id,
-      updated: { status, duration, call_rec }
+      updated: { status, duration, call_rec, is_calling }
     });
   } catch (err) {
     console.error('  ❌ Error updating serving:', err);

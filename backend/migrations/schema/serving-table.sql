@@ -7,5 +7,6 @@ CREATE TABLE IF NOT EXISTS serving(
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     status TEXT DEFAULT serving,
     duration timestamp,
-    call_rec TEXT
+    call_rec TEXT,
+    is_calling TEXT
 );

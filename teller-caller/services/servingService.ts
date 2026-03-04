@@ -10,6 +10,7 @@ export interface ServingRecord {
   created_at: string;
   status: 'serving' | 'completed';
   duration?: number;
+  is_calling?: string; // 'call' | 'called' | null
 }
 
 class ServingService {
@@ -92,6 +93,23 @@ class ServingService {
       });
     } catch (error) {
       console.error('Error updating call record:', error);
+      throw error;
+    }
+  }
+
+  // Update is_calling status (for TTS announcements)
+  async updateIsCalling(id: number, isCalling: 'call' | 'called' | null): Promise<void> {
+    try {
+      const endpoints = await getAPIEndpoints();
+      await apiRequest(`${endpoints.SERVING}/${id}`, {
+        method: 'PUT',
+        body: JSON.stringify({ 
+          is_calling: isCalling
+        }),
+      });
+      console.log(`✅ Updated is_calling to: ${isCalling}`);
+    } catch (error) {
+      console.error('Error updating is_calling:', error);
       throw error;
     }
   }

@@ -15,6 +15,7 @@ export interface QueueTicket {
   service_by?: string;
   counter_number?: string;
   service_name?: string;
+  is_calling?: string; // 'call' | 'called' | null
 }
 
 class QueueService {
@@ -37,6 +38,7 @@ class QueueService {
           service_by: serving.service_by,
           status: serving.status,
           created_at: serving.created_at,
+          is_calling: serving.is_calling, // Include is_calling field
         };
       }
       return null;
@@ -73,6 +75,30 @@ class QueueService {
     } catch (error) {
       console.error('Error fetching queue:', error);
       return [];
+    }
+  }
+
+  // Mark ticket as announced (update is_calling from 'call' to 'called')
+  async markAsAnnounced(servingId: number): Promise<void> {
+    try {
+      const baseUrl = await getBaseURL();
+      const response = await fetch(`${baseUrl}${API_ENDPOINTS.SERVING}/${servingId}`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          is_calling: 'called',
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('Failed to mark ticket as announced');
+      }
+      
+      console.log('✅ Ticket marked as announced:', servingId);
+    } catch (error) {
+      console.error('Error marking ticket as announced:', error);
     }
   }
 }
