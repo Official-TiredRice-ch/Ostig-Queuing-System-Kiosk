@@ -13,6 +13,8 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { queueService, ServiceData as QueueServiceData, QueueItem } from '../services/queueService';
+import { servingService } from '../services/servingService';
+import { useAuth } from '../contexts/AuthContext';
 
 const { width, height } = Dimensions.get('window');
 
@@ -93,6 +95,7 @@ export default function ServicesComponent({
   const [services, setServices] = useState<ServiceData[]>(propServices || []);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const { teller } = useAuth();
 
   // Fetch queue data from backend
   const fetchQueueData = async () => {
@@ -132,6 +135,17 @@ export default function ServicesComponent({
       const customer = await queueService.callNextRegular(serviceName);
       
       if (customer) {
+        // Create serving record to trigger TTS announcement
+        try {
+          await servingService.createServing({
+            service_by: teller?.name || 'Teller',
+            service_type: customer.service_type,
+            service_ticket: customer.service_number || `${customer.service_type}-${customer.id}`,
+          });
+        } catch (error) {
+          console.error('Error creating serving record:', error);
+        }
+
         // Notify parent component that customer is being served
         if (onCustomerCalled) {
           onCustomerCalled({
@@ -184,6 +198,17 @@ export default function ServicesComponent({
       const customer = await queueService.callNextPriority(serviceName);
       
       if (customer) {
+        // Create serving record to trigger TTS announcement
+        try {
+          await servingService.createServing({
+            service_by: teller?.name || 'Teller',
+            service_type: customer.service_type,
+            service_ticket: customer.service_number || `${customer.service_type}-${customer.id}`,
+          });
+        } catch (error) {
+          console.error('Error creating serving record:', error);
+        }
+
         // Notify parent component that customer is being served
         if (onCustomerCalled) {
           onCustomerCalled({

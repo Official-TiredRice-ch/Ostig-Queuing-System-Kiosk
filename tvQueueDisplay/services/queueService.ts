@@ -114,6 +114,34 @@ class QueueService {
       console.error('Error marking ticket as announced:', error);
     }
   }
+
+  // Get serving history (last N tickets that were served)
+  async getServingHistory(limit: number = 2): Promise<QueueTicket[]> {
+    try {
+      const baseUrl = await getBaseURL();
+      const response = await fetch(`${baseUrl}${API_ENDPOINTS.SERVING}/current`);
+      if (!response.ok) {
+        throw new Error('Failed to fetch serving history');
+      }
+      const data = await response.json();
+      
+      // Skip the first one (current serving) and get the next 'limit' items
+      const history = data.slice(1, limit + 1).map((serving: any) => ({
+        id: serving.id,
+        service_type: serving.service_type,
+        service_ticket: serving.service_ticket,
+        service_by: serving.service_by,
+        status: serving.status,
+        created_at: serving.created_at,
+        is_calling: serving.is_calling,
+      }));
+      
+      return history;
+    } catch (error) {
+      console.error('Error fetching serving history:', error);
+      return [];
+    }
+  }
 }
 
 export default new QueueService();

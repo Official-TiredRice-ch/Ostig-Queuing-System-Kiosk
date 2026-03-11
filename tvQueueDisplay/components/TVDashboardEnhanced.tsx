@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   Dimensions,
-  FlatList,
   Animated,
 } from 'react-native';
 import { API_CONFIG, initializeAPI } from '../config/api';
@@ -13,19 +12,53 @@ import audioAnnouncementService from '../services/audioAnnouncementService';
 
 const { width, height } = Dimensions.get('window');
 
-// Responsive scaling functions
+// Responsive scaling functions - improved for all screen sizes
 const scale = (size: number) => (width / 1920) * size; // Based on 1920px width (Full HD)
 const verticalScale = (size: number) => (height / 1080) * size; // Based on 1080px height
 const moderateScale = (size: number, factor = 0.5) => size + (scale(size) - size) * factor;
 
+// Use percentage-based sizing for better flexibility
+const wp = (percentage: number) => (width * percentage) / 100;
+const hp = (percentage: number) => (height * percentage) / 100;
+
+// Sample advertisements - you can customize these later
+const ADVERTISEMENTS = [
+  {
+    id: 1,
+    title: "Special Promo!",
+    subtitle: "Get 20% OFF on selected items",
+    description: "Valid until end of month",
+    bgColor: '#ff6f00',
+    icon: '🎉',
+  },
+  {
+    id: 2,
+    title: "New Services Available",
+    subtitle: "Fast & Convenient Processing",
+    description: "Ask our staff for more details",
+    bgColor: '#4fc3f7',
+    icon: '✨',
+  },
+  {
+    id: 3,
+    title: "Thank You!",
+    subtitle: "For choosing our services",
+    description: "We appreciate your trust",
+    bgColor: '#66bb6a',
+    icon: '💙',
+  },
+];
+
 export default function TVDashboardEnhanced() {
   const [currentServing, setCurrentServing] = useState<QueueTicket | null>(null);
-  const [waitingQueue, setWaitingQueue] = useState<QueueTicket[]>([]);
+  const [servingHistory, setServingHistory] = useState<QueueTicket[]>([]);
   const [currentTime, setCurrentTime] = useState(new Date());
   const [isConnected, setIsConnected] = useState(false);
   const pulseAnim = new Animated.Value(1);
   const lastAnnouncedKey = useRef<string | null>(null); // Changed to track ticket+timestamp
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [currentAdIndex, setCurrentAdIndex] = useState(0);
+  const fadeAnim = useRef(new Animated.Value(1)).current;
 
   // Audio announcement function using web TTS
   const announceTicket = useCallback(async (ticket: QueueTicket) => {
@@ -166,13 +199,14 @@ export default function TVDashboardEnhanced() {
   // Fetch queue data
   const fetchQueueData = useCallback(async () => {
     try {
-      const [serving, waiting] = await Promise.all([
-        queueService.getCurrentServing(),
-        queueService.getWaitingQueue(),
-      ]);
+      const serving = await queueService.getCurrentServing();
+      const history = await queueService.getServingHistory(2); // Get last 2 served tickets
+      
+      console.log('📊 TV Dashboard - Current Serving:', serving);
+      console.log('📊 TV Dashboard - History:', history);
       
       setCurrentServing(serving);
-      setWaitingQueue(waiting.slice(0, 6));
+      setServingHistory(history);
       setIsConnected(true);
     } catch (error) {
       console.error('Error fetching queue data:', error);
@@ -194,6 +228,29 @@ export default function TVDashboardEnhanced() {
     }, API_CONFIG.TIME_UPDATE_INTERVAL);
     return () => clearInterval(timer);
   }, []);
+
+  // Advertisement rotation with fade effect
+  useEffect(() => {
+    const adInterval = setInterval(() => {
+      // Fade out
+      Animated.timing(fadeAnim, {
+        toValue: 0,
+        duration: 500,
+        useNativeDriver: true,
+      }).start(() => {
+        // Change ad
+        setCurrentAdIndex((prev) => (prev + 1) % ADVERTISEMENTS.length);
+        // Fade in
+        Animated.timing(fadeAnim, {
+          toValue: 1,
+          duration: 500,
+          useNativeDriver: true,
+        }).start();
+      });
+    }, 5000); // Change ad every 5 seconds
+
+    return () => clearInterval(adInterval);
+  }, [fadeAnim]);
 
   const formatTime = (date: Date) => {
     return date.toLocaleTimeString('en-PH', {
@@ -229,82 +286,104 @@ export default function TVDashboardEnhanced() {
 
       {/* Main Content */}
       <View style={styles.mainContent}>
-        {/* Now Serving Section */}
-        <View style={styles.servingSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>NOW SERVING</Text>
-            <View style={styles.badgeContainer}>
-              {isSpeaking && (
-                <View style={styles.speakingBadge}>
-                  <Text style={styles.speakingText}>🔊 ANNOUNCING</Text>
-                </View>
-              )}
-              <View style={styles.liveBadge}>
-                <View style={styles.liveIndicator} />
-                <Text style={styles.liveText}>LIVE</Text>
-              </View>
+        {/* Large Advertisement Area - Takes most of the screen */}
+        <Animated.View 
+          style={[
+            styles.advertisementSection,
+            { 
+              backgroundColor: ADVERTISEMENTS[currentAdIndex].bgColor,
+              opacity: fadeAnim 
+            }
+          ]}
+        >
+          <View style={styles.adContent}>
+            <Text style={styles.adIcon}>{ADVERTISEMENTS[currentAdIndex].icon}</Text>
+            <Text style={styles.adTitle}>{ADVERTISEMENTS[currentAdIndex].title}</Text>
+            <Text style={styles.adSubtitle}>{ADVERTISEMENTS[currentAdIndex].subtitle}</Text>
+            <Text style={styles.adDescription}>{ADVERTISEMENTS[currentAdIndex].description}</Text>
+            
+            {/* Ad indicator dots */}
+            <View style={styles.adIndicators}>
+              {ADVERTISEMENTS.map((_, index) => (
+                <View
+                  key={index}
+                  style={[
+                    styles.adDot,
+                    index === currentAdIndex && styles.adDotActive
+                  ]}
+                />
+              ))}
             </View>
           </View>
-          
-          {currentServing ? (
-            <Animated.View 
-              style={[
-                styles.servingCard,
-                { transform: [{ scale: pulseAnim }] }
-              ]}
-            >
-              <Text style={styles.ticketNumber}>{currentServing.service_ticket || 'N/A'}</Text>
-              <View style={styles.divider} />
-              <View style={styles.servingDetails}>
-                <Text style={styles.serviceName}>{currentServing.service_type}</Text>
-                <View style={styles.counterInfo}>
-                  <Text style={styles.counterLabel}>TELLER</Text>
-                  <Text style={styles.counterNumber}>{currentServing.service_by || 'N/A'}</Text>
-                </View>
-              </View>
-            </Animated.View>
-          ) : (
-            <View style={styles.servingCard}>
-              <Text style={styles.noTicket}>Waiting for next ticket...</Text>
-            </View>
-          )}
-        </View>
+        </Animated.View>
 
-        {/* Waiting Queue Section */}
-        <View style={styles.queueSection}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>WAITING QUEUE</Text>
-            <View style={styles.queueCount}>
-              <Text style={styles.queueCountText}>{waitingQueue.length}</Text>
-            </View>
-          </View>
-          
-          <FlatList
-            data={waitingQueue}
-            keyExtractor={(item) => item.id.toString()}
-            renderItem={({ item, index }) => (
-              <View style={[
-                styles.queueItem,
-                index === 0 && styles.queueItemNext
-              ]}>
-                <View style={styles.queueInfo}>
-                  <Text style={styles.queueTicket}>{item.service_number || 'N/A'}</Text>
-                  <Text style={styles.queueService}>{item.service_type}</Text>
-                </View>
-                {index === 0 && (
-                  <View style={styles.nextBadge}>
-                    <Text style={styles.nextText}>NEXT</Text>
+        {/* Compact Now Serving Section with 3 cards */}
+        <View style={styles.servingContainer}>
+          {/* Current Serving Card - White background with full details */}
+          <View style={styles.servingSection}>
+            <View style={styles.servingHeader}>
+              <Text style={styles.nowServingLabel}>NOW SERVING</Text>
+              <View style={styles.badgeContainer}>
+                {isSpeaking && (
+                  <View style={styles.speakingBadge}>
+                    <Text style={styles.speakingText}>🔊 ANNOUNCING</Text>
                   </View>
                 )}
+                <View style={styles.liveBadge}>
+                  <View style={styles.liveIndicator} />
+                  <Text style={styles.liveText}>LIVE</Text>
+                </View>
+              </View>
+            </View>
+            
+            {currentServing ? (
+              <Animated.View 
+                style={[
+                  styles.servingCard,
+                  { transform: [{ scale: pulseAnim }] }
+                ]}
+              >
+                <View style={styles.tellerSection}>          
+                  <Text style={styles.tellerNumber} numberOfLines={1} adjustsFontSizeToFit>{currentServing.service_by || 'N/A'}</Text>
+                </View>
+                <View style={styles.verticalDivider} />
+                <View style={styles.ticketNumberSection}>
+                  <Text style={styles.ticketNumber} numberOfLines={1} adjustsFontSizeToFit>{currentServing.service_ticket || 'N/A'}</Text>
+                </View>
+              </Animated.View>
+            ) : (
+              <View style={styles.servingCard}>
+                <Text style={styles.noTicket}>Waiting for next ticket...</Text>
               </View>
             )}
-            ListEmptyComponent={
-              <View style={styles.emptyContainer}>
-                <Text style={styles.emptyQueue}>No tickets in queue</Text>
+          </View>
+
+          {/* History Cards - Clean white cards */}
+          <View style={styles.historyCardsContainer}>
+            {/* Previous Ticket #1 */}
+            <View style={styles.historyCard}>
+              <View style={styles.historyContent}>
+                <Text style={styles.historyLabel}>Teller</Text>
+                <Text style={styles.historyTeller} numberOfLines={1} adjustsFontSizeToFit>{servingHistory[0]?.service_by || '-'}</Text>
               </View>
-            }
-            showsVerticalScrollIndicator={false}
-          />
+              <View style={styles.historyDivider} />
+              <View style={styles.historyTicketSection}>
+                <Text style={styles.historyTicket} numberOfLines={1} adjustsFontSizeToFit>{servingHistory[0]?.service_ticket || '-'}</Text>
+              </View>
+            </View>
+
+            {/* Previous Ticket #2 */}
+            <View style={styles.historyCard}>
+              <View style={styles.historyContent}>
+                <Text style={styles.historyLabel}>Teller</Text>
+                <Text style={styles.historyTeller} numberOfLines={1} adjustsFontSizeToFit>{servingHistory[1]?.service_by || '-'}</Text>
+              </View>
+              <View style={styles.historyDivider} />
+              <View style={styles.historyTicketSection}>
+                <Text style={styles.historyTicket} numberOfLines={1} adjustsFontSizeToFit>{servingHistory[1]?.service_ticket || '-'}</Text>
+              </View>
+            </View>
+          </View>
         </View>
       </View>
 
@@ -371,222 +450,293 @@ const styles = StyleSheet.create({
   },
   mainContent: {
     flex: 1,
-    flexDirection: 'row',
-    padding: scale(25),
-    gap: scale(25),
+    padding: wp(1.5),
+    gap: wp(1),
   },
-  servingSection: {
-    flex: 2,
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    borderRadius: scale(20),
-    padding: scale(25),
+  advertisementSection: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderRadius: wp(1),
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
     shadowRadius: 8,
     elevation: 8,
+    overflow: 'hidden',
   },
-  sectionHeader: {
+  adContent: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: wp(2),
+    width: '100%',
+    height: '100%',
+  },
+  adIcon: {
+    fontSize: wp(5),
+    marginBottom: hp(2),
+  },
+  adTitle: {
+    fontSize: wp(3),
+    fontWeight: 'bold',
+    color: '#ffffff',
+    textAlign: 'center',
+    marginBottom: hp(1.5),
+    textShadowColor: 'rgba(0, 0, 0, 0.3)',
+    textShadowOffset: { width: 2, height: 2 },
+    textShadowRadius: 4,
+  },
+  adSubtitle: {
+    fontSize: wp(2),
+    fontWeight: '600',
+    color: '#ffffff',
+    textAlign: 'center',
+    marginBottom: hp(1.2),
+    textShadowColor: 'rgba(0, 0, 0, 0.2)',
+    textShadowOffset: { width: 1, height: 1 },
+    textShadowRadius: 2,
+  },
+  adDescription: {
+    fontSize: wp(1.5),
+    color: 'rgba(255, 255, 255, 0.95)',
+    textAlign: 'center',
+    marginTop: hp(0.8),
+  },
+  adIndicators: {
+    flexDirection: 'row',
+    gap: wp(0.6),
+    marginTop: hp(3),
+  },
+  adDot: {
+    width: wp(0.7),
+    height: wp(0.7),
+    borderRadius: wp(0.35),
+    backgroundColor: 'rgba(14, 135, 216, 0.4)',
+  },
+  adDotActive: {
+    backgroundColor: '#ffffff',
+    width: wp(1.8),
+  },
+  servingContainer: {
+    flexDirection: 'row',
+    gap: wp(1),
+    height: hp(20),
+  },
+  servingSection: {
+    flex: 2.5,
+    backgroundColor: 'rgba(255, 255, 255, 0.98)',
+    borderRadius: wp(1),
+    padding: wp(1.5),
+    shadowColor: '#53abe6ff',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.3,
+    shadowRadius: 8,
+    elevation: 8,
+    overflow: 'visible',
+  },
+  servingHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: verticalScale(20),
+    marginBottom: hp(1.2),
+    paddingBottom: hp(0.5),
   },
-  sectionTitle: {
-    fontSize: moderateScale(24),
+  nowServingLabel: {
+    fontSize: wp(1.5),
     fontWeight: 'bold',
-    color: '#0f2027',
+    color: '#f44336',
     letterSpacing: 1,
   },
   badgeContainer: {
     flexDirection: 'row',
-    gap: scale(10),
+    gap: wp(0.8),
     alignItems: 'center',
+  },
+  servingCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#ffffff',
+    borderRadius: wp(1),
+    paddingVertical: hp(1.5),
+    paddingHorizontal: wp(2.5),
+    borderWidth: wp(0.2),
+    borderColor: '#0099ff07',
+    overflow: 'hidden',
+  },
+  historyCardsContainer: {
+    flex: 1,
+    gap: hp(1.5),
+    justifyContent: 'space-between',
+  },
+  historyCard: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.95)',
+    borderRadius: wp(1),
+    paddingVertical: hp(1.5),
+    paddingHorizontal: wp(1.5),
+    borderWidth: wp(0.2),
+    borderColor: '#008cffff',
+    overflow: 'hidden',
+  },
+  historyContent: {
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    paddingRight: wp(1),
+    minWidth: wp(7),
+    maxWidth: wp(10),
+  },
+  historyLabel: {
+    fontSize: wp(0.8),
+    fontWeight: '500',
+    color: '#4fc3f7',
+    marginBottom: hp(0.3),
+  },
+  historyTeller: {
+    fontSize: wp(1.8),
+    fontWeight: 'bold',
+    color: '#4fc3f7',
+    flexShrink: 1,
+  },
+  historyDivider: {
+    width: wp(0.15),
+    height: '60%',
+    backgroundColor: '#00ccffff',
+    marginHorizontal: wp(1),
+  },
+  historyTicketSection: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: wp(1),
+  },
+  historyTicket: {
+    fontSize: wp(3.5),
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    textAlign: 'center',
+    flexShrink: 1,
+  },
+  tellerSection: {
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+    paddingRight: wp(1.5),
+    minWidth: wp(8),
+    maxWidth: wp(12),
+  },
+  tellerLabel: {
+    fontSize: wp(1),
+    fontWeight: '500',
+    color: '#4fc3f7',
+    marginBottom: hp(0.3),
+  },
+  tellerNumber: {
+    fontSize: wp(2.2),
+    fontWeight: 'bold',
+    color: '#4fc3f7',
+    flexShrink: 1,
+  },
+  tellerLabelSmall: {
+    fontSize: moderateScale(12),
+    fontWeight: '600',
+    color: 'rgba(79, 195, 247, 0.8)',
+    marginBottom: verticalScale(3),
+  },
+  tellerDividerSmall: {
+    width: scale(40),
+    height: 2,
+    backgroundColor: 'rgba(79, 195, 247, 0.6)',
+    marginVertical: verticalScale(3),
+  },
+  tellerNumberSmall: {
+    fontSize: moderateScale(24),
+    fontWeight: 'bold',
+    color: 'rgba(79, 195, 247, 0.8)',
+  },
+  verticalDivider: {
+    width: wp(0.15),
+    height: '70%',
+    backgroundColor: '#00a8f7ff',
+    alignSelf: 'center',
+    marginHorizontal: wp(1.5),
+  },
+  ticketNumberSection: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: wp(1),
+  },
+  ticketNumber: {
+    fontSize: wp(4.5),
+    fontWeight: 'bold',
+    color: '#2c3e50',
+    textAlign: 'center',
+    includeFontPadding: false,
+    textAlignVertical: 'center',
+    flexShrink: 1,
+  },
+  ticketNumberSmall: {
+    fontSize: moderateScale(36),
+    fontWeight: 'bold',
+    color: 'rgba(15, 32, 39, 0.7)',
+  },
+  noTicket: {
+    fontSize: wp(2),
+    color: '#666',
+    textAlign: 'center',
+    fontStyle: 'italic',
+    fontWeight: '600',
+  },
+  noTicketSmall: {
+    fontSize: moderateScale(16),
+    color: 'rgba(153, 153, 153, 0.6)',
+    textAlign: 'center',
+    flex: 1,
   },
   speakingBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#ff6f00',
-    paddingHorizontal: scale(12),
-    paddingVertical: verticalScale(6),
-    borderRadius: scale(12),
+    paddingHorizontal: wp(0.8),
+    paddingVertical: hp(0.6),
+    borderRadius: wp(0.6),
   },
   speakingText: {
     color: '#ffffff',
-    fontSize: moderateScale(12),
+    fontSize: wp(0.9),
     fontWeight: 'bold',
   },
   liveBadge: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: '#f44336',
-    paddingHorizontal: scale(12),
-    paddingVertical: verticalScale(6),
-    borderRadius: scale(12),
-    gap: scale(6),
+    paddingHorizontal: wp(0.8),
+    paddingVertical: hp(0.6),
+    borderRadius: wp(0.6),
+    gap: wp(0.4),
   },
   liveIndicator: {
-    width: scale(8),
-    height: scale(8),
-    borderRadius: scale(4),
+    width: wp(0.6),
+    height: wp(0.6),
+    borderRadius: wp(0.3),
     backgroundColor: '#ffffff',
   },
   liveText: {
     color: '#ffffff',
-    fontSize: moderateScale(12),
+    fontSize: wp(0.9),
     fontWeight: 'bold',
-  },
-  servingCard: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: '#ffffff',
-    borderRadius: scale(15),
-    padding: scale(25),
-    borderWidth: 3,
-    borderColor: '#4fc3f7',
-  },
-  ticketNumber: {
-    fontSize: moderateScale(80),
-    fontWeight: 'bold',
-    color: '#0f2027',
-    textShadowColor: 'rgba(79, 195, 247, 0.3)',
-    textShadowOffset: { width: 2, height: 2 },
-    textShadowRadius: 4,
-  },
-  divider: {
-    width: '80%',
-    height: 3,
-    backgroundColor: '#4fc3f7',
-    marginVertical: verticalScale(15),
-    borderRadius: 2,
-  },
-  servingDetails: {
-    alignItems: 'center',
-    gap: verticalScale(10),
-  },
-  serviceName: {
-    fontSize: moderateScale(28),
-    fontWeight: '700',
-    color: '#2c5364',
-    textAlign: 'center',
-  },
-  counterInfo: {
-    alignItems: 'center',
-    marginTop: verticalScale(12),
-    gap: verticalScale(6),
-  },
-  counterLabel: {
-    fontSize: moderateScale(18),
-    color: '#666',
-    fontWeight: '600',
-  },
-  counterNumber: {
-    fontSize: moderateScale(50),
-    fontWeight: 'bold',
-    color: '#ff6f00',
-    textShadowColor: 'rgba(255, 111, 0, 0.2)',
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 2,
-  },
-  tellerName: {
-    fontSize: moderateScale(20),
-    color: '#666',
-    marginTop: verticalScale(8),
-  },
-  noTicket: {
-    fontSize: moderateScale(28),
-    color: '#999',
-    textAlign: 'center',
-    fontStyle: 'italic',
-  },
-  queueSection: {
-    flex: 1,
-    backgroundColor: 'rgba(255, 255, 255, 0.98)',
-    borderRadius: scale(20),
-    padding: scale(25),
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.3,
-    shadowRadius: 8,
-    elevation: 8,
-  },
-  queueCount: {
-    backgroundColor: '#4fc3f7',
-    width: scale(40),
-    height: scale(40),
-    borderRadius: scale(20),
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  queueCountText: {
-    fontSize: moderateScale(20),
-    fontWeight: 'bold',
-    color: '#ffffff',
-  },
-  queueItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: '#f5f5f5',
-    borderRadius: scale(12),
-    padding: scale(15),
-    marginBottom: verticalScale(10),
-    borderLeftWidth: 4,
-    borderLeftColor: '#4fc3f7',
-  },
-  queueItemNext: {
-    backgroundColor: '#fff3e0',
-    borderLeftColor: '#ff6f00',
-    borderWidth: 2,
-    borderColor: '#ff6f00',
-  },
-  queueInfo: {
-    flex: 1,
-  },
-  queueTicket: {
-    fontSize: moderateScale(32),
-    fontWeight: 'bold',
-    color: '#0f2027',
-    marginBottom: verticalScale(4),
-    letterSpacing: 1,
-  },
-  queueService: {
-    fontSize: moderateScale(16),
-    color: '#666',
-  },
-  nextBadge: {
-    backgroundColor: '#ff6f00',
-    paddingHorizontal: scale(12),
-    paddingVertical: verticalScale(4),
-    borderRadius: scale(10),
-  },
-  nextText: {
-    color: '#ffffff',
-    fontSize: moderateScale(14),
-    fontWeight: 'bold',
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: verticalScale(40),
-  },
-  emptyQueue: {
-    fontSize: moderateScale(20),
-    color: '#999',
-    textAlign: 'center',
-    fontStyle: 'italic',
   },
   footer: {
     backgroundColor: 'rgba(0, 0, 0, 0.4)',
-    paddingVertical: verticalScale(15),
+    paddingVertical: hp(1.5),
     alignItems: 'center',
     borderTopWidth: 2,
     borderTopColor: '#4fc3f7',
   },
   footerText: {
-    fontSize: moderateScale(50),
+    fontSize: wp(2.6),
     color: '#ffffff',
     fontWeight: '600',
     textShadowColor: 'rgba(0, 0, 0, 0.5)',
