@@ -239,11 +239,11 @@ export default class Pdashboard extends Component {
         errorMessage = 'No printer found. Please connect XP-58H thermal printer.';
       }
       
-      Alert.alert(
-        'Print Error', 
-        errorMessage + '\n\nPriority ticket saved to queue successfully.',
-        [{ text: 'OK' }]
-      );
+      // Alert.alert(
+      //   'Print Error', 
+      //   errorMessage + '\n\nPriority ticket saved to queue successfully.',
+      //   [{ text: 'OK' }]
+      // );
     } finally {
       this.setState({ isPrinting: false });
     }

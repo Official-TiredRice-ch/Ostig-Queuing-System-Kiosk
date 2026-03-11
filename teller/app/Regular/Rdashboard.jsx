@@ -244,11 +244,11 @@ async handleServicePress(title) {
         errorMessage = 'No printer found. Please connect XP-58H thermal printer.';
       }
       
-      Alert.alert(
-        'Print Error', 
-        errorMessage + '\n\nTicket saved to queue successfully.',
-        [{ text: 'OK' }]
-      );
+      // Alert.alert(
+      //   'Print Error', 
+      //   errorMessage + '\n\nTicket saved to queue successfully.',
+      //   [{ text: 'OK' }]
+      // );
     } finally {
       this.setState({ isPrinting: false });
     }
