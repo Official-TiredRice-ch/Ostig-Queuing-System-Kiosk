@@ -28,7 +28,7 @@ This complete queue management ecosystem includes:
 
 1. **Clone the repository**
 ```bash
-git clone <your-repo-url>
+git clone <https://github.com/Official-TiredRice-ch/Ostig-Queuing-System-Kiosk.git>
 cd OpenSpaceTechnologiesInc
 ```
 
