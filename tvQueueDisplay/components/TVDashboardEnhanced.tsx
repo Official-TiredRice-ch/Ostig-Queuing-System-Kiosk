@@ -71,17 +71,16 @@ export default function TVDashboardEnhanced() {
           return;
         }
 
-        // Extract teller number from service_by (e.g., "Teller 1" -> "1")
-        const tellerMatch = ticket.service_by?.match(/\d+/);
-        const tellerNumber = tellerMatch ? tellerMatch[0] : ticket.service_by || 'the counter';
+        // Use the teller name directly from service_by (e.g., "John", "Mary", "Teller 1")
+        const tellerName = ticket.service_by || 'the counter';
 
-        console.log('Announcing:', ticket.service_ticket, 'to Teller', tellerNumber);
+        console.log('Announcing:', ticket.service_ticket, 'to', tellerName);
         setIsSpeaking(true);
 
         // Use audio announcement service
         const success = await audioAnnouncementService.announceTicket(
           ticket.service_ticket,
-          tellerNumber
+          tellerName
         );
 
         if (success) {
@@ -114,9 +113,9 @@ export default function TVDashboardEnhanced() {
       const ticketId = currentServing.service_ticket;
       const servingId = currentServing.id;
       
-      // Create a unique key combining ticket ID and serving record ID
-      // This allows re-announcing the same ticket if is_calling is set back to 'call'
-      const announcementKey = `${ticketId}-${servingId}-${currentServing.is_calling}`;
+      // Create a unique key that includes timestamp to allow re-announcements
+      // This ensures each Call/Recall button press creates a new announcement
+      const announcementKey = `${ticketId}-${servingId}-${currentServing.is_calling}-${Date.now()}`;
       
       console.log('🎯 Announcement check:', {
         announcementKey,
@@ -124,20 +123,18 @@ export default function TVDashboardEnhanced() {
         willAnnounce: announcementKey !== lastAnnouncedKey.current
       });
       
-      // Only announce if this is a new announcement (different key from last announced)
-      if (announcementKey !== lastAnnouncedKey.current) {
-        console.log('🎫 New announcement detected:', ticketId, 'is_calling:', currentServing.is_calling);
-        lastAnnouncedKey.current = announcementKey;
-        
-        // Announce immediately
-        announceTicket(currentServing);
-        
-        // Mark as announced after speech completes (5 seconds delay to ensure speech finishes)
-        setTimeout(() => {
-          console.log('✅ Marking as announced after delay:', currentServing.id);
-          queueService.markAsAnnounced(currentServing.id);
-        }, 5000); // Wait 5 seconds to ensure speech completes
-      }
+      // Always announce when is_calling is 'call' (allows multiple calls/recalls)
+      console.log('🎫 New announcement detected:', ticketId, 'is_calling:', currentServing.is_calling);
+      lastAnnouncedKey.current = announcementKey;
+      
+      // Announce immediately
+      announceTicket(currentServing);
+      
+      // Mark as announced after speech completes (5 seconds delay to ensure speech finishes)
+      setTimeout(() => {
+        console.log('✅ Marking as announced after delay:', currentServing.id);
+        queueService.markAsAnnounced(currentServing.id);
+      }, 5000); // Wait 5 seconds to ensure speech completes
     } else {
       console.log('⏭️ Skipping announcement:', {
         reason: !currentServing ? 'No serving data' :

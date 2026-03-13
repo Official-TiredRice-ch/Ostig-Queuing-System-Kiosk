@@ -4,11 +4,11 @@
     "slug": "teller-app",
     "version": "1.5.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
-    "userInterfaceStyle": "light",
+    "icon": "./assets/KiosQueueApp.png",
+    "userInterfaceStyle": "dark",
     "newArchEnabled": false,
     "splash": {
-      "image": "./assets/splash-icon.png",
+      "image": "./assets/KiosQueueApp.png",
       "resizeMode": "contain",
       "backgroundColor": "#0a3696"
     },
@@ -18,7 +18,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./assets/adaptive-icon.png",
+        "foregroundImage": "./assets/KiosQueueApp.png",
         "backgroundColor": "#0a3696"
       },
       "package": "com.openspace.teller",
@@ -37,7 +37,7 @@
       }
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/KiosQueueApp.png"
     },
     "plugins": [
       "expo-router",

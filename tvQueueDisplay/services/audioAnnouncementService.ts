@@ -35,7 +35,7 @@ class AudioAnnouncementService {
       }
 
       // Generate TTS audio URL using Google Translate TTS API (free, no key needed)
-      const message = `Now serving ticket number ${ticketNumber}. Please go to Teller ${tellerNumber}.`;
+      const message = `Now serving ticket number ${ticketNumber}. Please go to ${tellerNumber}.`;
       const encodedMessage = encodeURIComponent(message);
       
       // Google Translate TTS API (free, works without API key)
